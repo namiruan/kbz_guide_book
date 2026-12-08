@@ -53,6 +53,8 @@ sec.y = sections.length
 | 표지 컴포넌트 | 400×558 — 마스터 복제본, 이름 `KBZ / Mockup · 책자 커버 — <책자명>` |
 | 썸네일 | 프레임 `썸네일 · 1440×850`, 면은 `surface/mockup-stage`, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
 | 펼침면 슬라이드 | `slide<n> · <쪽>` 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
+| 랜딩 카피 | `랜딩 카피 · 섹션 A/B/C` 흰 카드 3장 (폭 640, 간격 40). 소제목·본문·체크리스트·alt 를 그대로 담는다 |
+| 랜딩 미리보기 | `랜딩 미리보기 · 1440` 프레임 하나. **페이지의 `flowStartingPoints` 로 등록해 프로토타입으로 연다** |
 
 섹션 안 배치 (padding 80, 가로 간격 80):
 
@@ -81,6 +83,37 @@ sec.y = sections.length
 
 `figma.setFileThumbnailNodeAsync` 는 타이핑에는 있지만 **MCP 환경에서 `not a supported API`
 로 거부된다.** 자동 지정은 시도하지 않는다 — 실패하면 그 호출 이전 변경까지 전부 롤백된다.
+
+### 랜딩 카피는 Figma 로 낸다
+
+카피 산출물을 md 파일로만 내지 않는다. 섹션 블록과 미리보기를 같은 섹션 안에 만든다.
+
+**섹션별 카피 블록** — 흰 배경 카드, 테두리 `#E3E6EA`, radius 8, padding 28.
+소제목은 `primitive/navy/ink`, 구간 라벨(`도입` `체크리스트` `손실`)은 `primitive/rust/600` 13 Bold,
+본문 13 Regular. 체크리스트 항목은 `· ` 를 붙인다.
+
+**랜딩 미리보기** — 1호 페이지를 그대로 흉내 낸 세로 프레임.
+
+| 요소 | 사양 |
+|------|------|
+| 프레임 | 폭 1440, 세로 오토레이아웃(HUG), 좌우 padding 200, 상 72 / 하 96 |
+| 카테고리 | 15 Bold `primitive/rust/600` |
+| 헤드라인 | 46 Bold `primitive/navy/ink` |
+| 커버 | `surface/mockup-stage` 면 위에 표지 인스턴스 300px 폭 |
+| 섹션 소제목 | 28 Bold `primitive/navy/ink` |
+| 본문 | 16 Regular `#2A2F3A`, 행간 185% |
+| 체크리스트 | `surface/paper-blue` 카드, 항목마다 `✓ ` 16 Medium |
+| 보조 이미지 자리 | `surface/mockup-stage` 면 + alt 문구 |
+| 미리보기 캐러셀 | 펼침면 슬라이드 프레임을 복제해 336px 폭으로 `rescale` |
+| 폼 | 입력 4칸(면 `#FAFBFC`), 동의 2줄, CTA 버튼 `primitive/navy/ink` |
+
+마지막에 프로토타입 시작점을 건다. 이게 있어야 재생 버튼으로 미리보기가 열린다.
+
+```js
+page.flowStartingPoints = [{ nodeId: preview.id, name: '업무북 랜딩 미리보기' }];
+```
+
+프로토타입 링크는 `https://www.figma.com/proto/<fileKey>/?node-id=<프레임 ID 의 : 를 - 로>&scaling=min-zoom` 이다.
 
 ### 다른 파일에 만들어야 할 때
 
