@@ -342,6 +342,7 @@ var GB = (function () {
         for (k = 0; k < fr.length; k++) fr[k].move(g, ElementPlacement.PLACEATEND);
       } catch (e) {
         warn("문장을 묶지 못했습니다: " + e);
+        try { if (g && !g.pageItems.length) g.remove(); } catch (e2) {}
       }
     }
   }
@@ -454,7 +455,7 @@ var GB = (function () {
       g.resize(sx * 100, sy * 100, true, true, true, true,
                Math.max(sx, sy) * 100, Transformation.TOPLEFT);
     } catch (e5) {
-      warn("SVG 크기를 못 맞쾔습니다: " + path + " / " + e5);
+      warn("SVG 크기를 못 맞췄습니다: " + path + " / " + e5);
       return g;
     }
     /* 목표는 캔버스에서 잰 절대 좌표다. 옮기기 전 자리에서 끌어오지 않는다 —
