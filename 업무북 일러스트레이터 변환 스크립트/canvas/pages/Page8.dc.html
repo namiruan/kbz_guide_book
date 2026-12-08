@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>p8 신고할 노무비 가리기</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:400;font-style:normal;font-display:block;src:url('/_blob/ae3dc6ed9b9797a0f4934acc4b91b432') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-style:normal;font-display:block;src:url('/_blob/0d9f48e00b603e22f4c95e5f91cc25db') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:600;font-style:normal;font-display:block;src:url('/_blob/e47cf352630217b819475bad1d627a2b') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-style:normal;font-display:block;src:url('/_blob/3fe42be5e45c24cc1e193092a2bbde20') format('woff2')}
+</style>
+<style>
+body{margin:0}
+strong,b{font-weight:600}
+.sec{border:1px solid #D5DBE2;margin-bottom:12px}
+.sh{padding:9px 16px;font-size:14px;font-weight:700;color:#FFFFFF;letter-spacing:-0.3px}
+.q{background:#F6F8FA;border:1px solid #E3E7EC;padding:9px 16px}
+.qn{font-size:12px;font-weight:700;margin-bottom:5px}
+.qt{font-size:13px;font-weight:600;line-height:1.4;margin-bottom:5px}
+.qd{font-size:12.2px;line-height:1.55;color:#3C3C3C}
+.tr{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:9px 16px;border-bottom:1px dotted #E8EBEF;align-items:baseline}
+.tr:last-child{border-bottom:none}
+.tn{font-size:12.5px;font-weight:600;color:#141414;line-height:1.45}
+.td{font-size:12.4px;line-height:1.55;color:#3C3C3C}
+</style>
+</helmet>
+<div style="width: 818px; height: 1147px; box-sizing: border-box; padding: 12px; background: #FFFFFF; font-family: 'Pretendard', sans-serif; color: #141414; display: flex; flex-direction: column; position: relative">
+
+  <div style="position: absolute; top: 0; left: 0; width: 26px; height: 100%; background: {{c}}"></div>
+
+  <div style="padding: 42px 56px 0 62px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h2 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -1.2px; color: {{c}}">신고 기준이 되는 노무비 구분하기</h2>
+      <span style="font-size: 14px; color: #6B7580">원·하도급만 보고 구분하면 틀릴 수 있습니다</span>
+    </div>
+    <div style="margin-top: 9px; font-size: 12.8px; line-height: 1.6; color: #3C3C3C">현장에서 근무한 근로자들을 모두 신고하는 것이 아니고, 하도급 소속 근로자라고 모두 제외되는 것도 아닙니다. <br><strong>현장별로 보험료를 누가 내는지</strong>에 따라 신고 대상이 정해지며, 그 기준은 <strong>하수급인 사업주 인정 승인을 받았는지</strong>입니다.</div>
+  </div>
+
+  <div style="padding: 14px 56px 0 62px">
+
+    <div class="sec" style="border-left: none; border-right: none">
+      <div class="sh" style="background: {{c}}">1. 공사 종류별 보험료 신고 · 납부 주체</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 0">
+        <div class="q">
+          <div class="qn" style="color: {{c}}">A · 자기공사</div>
+          <div class="qt">발주자가 곧 시공자인 공사</div>
+          <div class="qd">신고 · 납부 — <strong>시공자</strong></div>
+        </div>
+        <div class="q">
+          <div class="qn" style="color: {{c}}">B · 원도급공사</div>
+          <div class="qt">발주자에게서 직접 받은 공사</div>
+          <div class="qd">신고 · 납부 — <strong>원수급인</strong></div>
+        </div>
+        <div class="q">
+          <div class="qn" style="color: {{c}}">C · 승인 하도급공사</div>
+          <div class="qt">하수급인 사업주 인정 승인을 받은 하도급</div>
+          <div class="qd">신고 · 납부 — <strong>하수급인</strong></div>
+        </div>
+        <div class="q">
+          <div class="qn" style="color: {{c}}">D · 미승인 하도급공사</div>
+          <div class="qt">하수급인 명세신고 된 하도급</div>
+          <div class="qd">신고 · 납부 — <strong>원수급인</strong>. 하수급인은 근로내용확인신고만</div>
+        </div>
+      </div>
+      <div style="padding: 10px 16px; background: #FBF2F1; border-top: 1px solid #E8EBEF">
+        <span style="font-size: 12px; font-weight: 600; color: {{a}}">[주의]</span>
+        <span style="font-size: 12.4px; line-height: 1.6; color: #3C3C3C">하수급인 사업주 인정 승인은 <strong>고용보험과 산재보험을 각각 받습니다.</strong> 한쪽만 승인된 현장은 같은 공사라도 보험별로 신고 주체가 달라지므로 C와 D를 보험별로 나누어 확인해야 합니다.</span>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sh" style="background: {{c}}">2. 회사 유형별 신고 대상 공사</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr">
+        <div style="padding: 12px 16px; border-right: 1px solid #E8EBEF">
+          <div style="font-size: 13px; font-weight: 700; color: {{c}}; margin-bottom: 4px">종합건설 — 원수급인 위치</div>
+          <div style="font-size: 17px; font-weight: 700; color: {{c}}; margin-bottom: 6px">A + B + D</div>
+          <div style="font-size: 12.3px; line-height: 1.55; color: #3C3C3C">하도급을 준 공사 중 <strong>미승인분(D)은 우리가 신고</strong>하므로 하도급공사 노무비로 포함하고, <strong>승인분(C)은 하수급인이 신고</strong>하므로 제외합니다</div>
+        </div>
+        <div style="padding: 12px 16px">
+          <div style="font-size: 13px; font-weight: 700; color: {{c}}; margin-bottom: 4px">전문건설 — 하수급인 위치</div>
+          <div style="font-size: 17px; font-weight: 700; color: {{c}}; margin-bottom: 6px">A + B + C</div>
+          <div style="font-size: 12.3px; line-height: 1.55; color: #3C3C3C">받은 하도급 중 <strong>승인분(C)만 우리가 신고</strong>하고, 승인이 없는 공사(D)는 원수급인이 신고하므로 제외합니다. 직접 수주한 공사가 있으면 <strong>B도 해당</strong>합니다</div>
+        </div>
+      </div>
+      <div style="padding: 10px 16px; background: #F4F6F8; border-top: 1px solid #E8EBEF; font-size: 12.4px; line-height: 1.6; color: #3C3C3C">
+        <strong>하도급공사라도 공사계약에 따라 보험료 납부 주체가 달라집니다.</strong> 사업주 인정 승인을 받은 현장(C)은 하수급인이, 승인이 없는 현장(D)은 원수급인이 납부합니다. 한 회사가 두 경우를 함께 가지고 있을 수 있으므로 현장별로 확인해야 합니다.
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sh" style="background: {{c}}">3. 산정할 때 놓치기 쉬운 노무비</div>
+      <div class="tr"><span class="tn">손익계산서에 있어도</span><span class="td"><strong>현장근무 직원</strong>의 보수는 손익계산서에 계상되었더라도 <strong>산재는 건설현장</strong>으로 산입합니다</span></div>
+      <div class="tr"><span class="tn">지급수수료로 적어도</span><span class="td">직업소개소 등을 통한 <strong>현장인력 비용</strong>은 지급수수료로 계상되었더라도 <strong>건설현장 노무비</strong>로 산입합니다</span></div>
+      <div class="tr"><span class="tn">재료비에 넣어도</span><span class="td">재료비 등 다른 계정에 <strong>외주공사비</strong>를 계상했더라도 반드시 외주공사비에 포함해 산정합니다</span></div>
+      <div class="tr"><span class="tn">계약서가 없으면</span><span class="td">하도급공사는 토탈서비스에서 조회되지 않습니다. <strong>하도급계약서가 없으면 공단은 원도급공사로 간주</strong>하므로 소명자료를 보관해야 합니다</span></div>
+    </div>
+
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <div style="margin: 0 56px 0 62px">
+    <div style="font-size: 15px; font-weight: 700; letter-spacing: -0.4px; margin-bottom: 10px; color: #064A96">보수총액 산정에 주의해야 하는 항목</div>
+    <div style="background: #EAF1FA; padding: 13px 18px">
+    <div style="font-size: 13px; line-height: 1.75; color: #24364A">
+      <strong>원도급비율 산정</strong> · <strong>노무제공자</strong>(건설기계 · 건설화물 · 화물차주) 적용 구분 · <strong>공동도급 지분 반영</strong><br>
+      <strong>만 65세 이상 근로자</strong> · <strong>외국인 근로자</strong> · <strong>개산보수총액 증액 · 감액</strong> · <strong>확정정산 대상 선정 기준</strong>
+    </div>
+    </div>
+  </div>
+  <div style="margin: 5px 56px 54px 62px; background: #064A96; padding: 8px 20px">
+    <span style="font-size: 13px; font-weight: 600; line-height: 1.5; color: #FFFFFF">더 자세한 내용은 <strong style="font-weight: 700">김반장 무료 강습회</strong>에서 실무 케이스와 함께 설명해 드립니다.</span>
+  </div>
+
+  <div style="position: absolute; bottom: 38px; left: 74px; font-size: 11px; font-weight: 600; line-height: 1; color: #8A939C; letter-spacing: 0.3px">08</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"c":{"editor":"color","default":"#2E5A7A"},"a":{"editor":"color","default":"#C0531F"},"$preview":{"width":818,"height":1147}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { c: this.props.c ?? '#2E5A7A', a: this.props.a ?? '#C0531F' };
+  }
+}
+</script>
+</body>
+</html>

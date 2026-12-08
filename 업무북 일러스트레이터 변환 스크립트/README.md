@@ -1,146 +1,118 @@
-# 클로드 디자인 캔버스 → Illustrator 변환
+# 업무북 일러스트레이터 변환 스크립트
 
-클로드 디자인 캔버스(아티팩트)로 만든 책자 기획안을 **인쇄용 Illustrator 파일**로 바꾼다.
-기획·교정은 캔버스에서 하고, 여기서는 그 결과를 그대로 옮기기만 한다.
+클로드 디자인 캔버스(소책자 기획안)를 **인쇄용 Illustrator 파일**로 바꾼다.
+캔버스에서 교정을 보고, 인쇄가 필요해지면 이 폴더에서 한 번 돌리면 된다.
 
 ```
-캔버스 .dc.html  ──①추출──▶  레이아웃 IR(JSON)  ──②변환──▶  .jsx  ──③실행──▶  .ai / PDF
-                                     └──────③′검증(SVG 대조)──────┘
+캔버스(.dc.html)  ─ dc_extract.js ─→  좌표 IR(.json)
+                                        │
+                   palette.json  ───────┤  HEX → CMYK 견본 대응
+                                        │
+                   ir_to_jsx.py  ───────→  booklet.jsx  ─ Illustrator ─→  .ai / .pdf
+                                        │
+                   verify.js  ──────────→  Illustrator 없이 자리 대조
+```
+
+## 한 번에 돌리기
+
+```bash
+./convert.sh
+```
+
+`canvas/` 를 읽어 `out/booklet.jsx` 와 보고서를 만들고, Illustrator 없이 자리까지 대조한다.
+다른 폴더를 쓰려면 `./convert.sh <캔버스폴더> <결과폴더>`.
+
+그다음 **`일러스트레이터에서 실행.command` 를 두 번 누르면** Illustrator 가 켜지고
+`out/booklet.ai` 와 `out/booklet.pdf` 가 떨어진다.
+(처음 한 번은 오른쪽 클릭 → 열기 로 열어야 맥이 막지 않는다.)
+
+## 새 캔버스를 가져오려면
+
+`canvas/` 에 이렇게 넣는다.
+
+```
+canvas/
+  canvas.json          캔버스 색인 — 면 순서, 면 이름, 면 크기
+  pages/*.dc.html      면마다 하나
+  assets/              캔버스가 쓰는 그림(/_blob/<id> → <id>.<확장자> 로 저장)
 ```
 
 ## 파일
 
 | 파일 | 하는 일 |
 |---|---|
-| `dc_extract.js` | 캔버스 페이지를 헤드리스 크로미움으로 렌더해 **모든 글자 줄과 박스의 절대 좌표**를 뽑는다 |
-| `palette.json` | 캔버스 HEX → 기준 파일 CMYK 견본 대응표. **여기에 없는 색을 만나면 변환이 멈춘다** |
-| `ir_to_jsx.py` | IR + 대응표 → Illustrator 실행 스크립트(.jsx)와 변환 보고서 |
-| `guidebook-A4-template.jsx` | 판형 템플릿 — 문서·견본 색상·단락 스타일·안내선. 내용은 얹지 않는다 |
-| `items_to_svg.js` | 검증용. **.jsx 에 들어가는 바로 그 mm 수치**를 SVG 로 되돌려 원본과 픽셀 대조한다 |
-| `ir_to_svg.js` | 검증용. IR 단계를 SVG 로 되돌린다 |
+| `convert.sh` | 아래 넷을 순서대로 돌린다 |
+| `dc_extract.js` | 캔버스를 헤드리스 크로미움으로 렌더해 글자·면·괘선·그림의 **실제 좌표**를 뽑는다 |
+| `extend_palette.py` | 대응표에 없는 색을 찾아 CMYK 견본을 만들어 `palette.json` 에 채운다 |
+| `ir_to_jsx.py` | 좌표와 견본을 Illustrator 실행용 `.jsx` 와 변환 보고서로 바꾼다 |
+| `verify.js` | `.jsx` 에 넣은 수치를 SVG 로 되돌려 원본 렌더와 픽셀로 맞춰 본다 |
+| `guidebook-A4-template.jsx` | 판형·견본·안내선·그림 넣기·저장을 맡는 틀. 생성본이 이걸 불러 쓴다 |
+| `palette.json` | CMYK 견본과 캔버스 HEX 대응표, Pretendard 굵기별 PostScript 이름 |
+| `items_to_svg.js`, `ir_to_svg.js` | 대조용 되돌리기 |
 
-## 왜 CSS 를 직접 읽지 않고 렌더하나
+## 왜 렌더해서 좌표를 뽑나
 
-캔버스 페이지는 flex·grid 로 짜여 있어서 **HTML 에는 좌표가 없다.**
-브라우저가 계산한 뒤라야 글자 한 줄 한 줄의 위치를 알 수 있다.
-그래서 크로미움으로 한 번 그리고, 그 결과를 좌표로 받아 적는다.
+캔버스 HTML 은 flex·grid 로 짜여 있어 **마크업에 좌표가 없다**.
+글자가 어디서 줄바꿈되는지도 글꼴이 정해져야 나온다.
+그래서 실제로 한 번 렌더해서 글자 한 줄 한 줄의 위치와 베이스라인을 재는 쪽이 정확하다.
 
-추출은 반드시 `deviceScaleFactor: 1` 에서 한다. 2 로 두면 크로미움이
-베이스라인을 다른 격자에 맞춰 글자가 최대 1.5px 어긋난다.
+- 좌표 추출은 반드시 **deviceScaleFactor 1** 에서 한다. 2 로 두면 베이스라인이 다른 격자에 맞아 최대 1.5px 틀어진다.
+- 베이스라인은 `vertical-align:baseline` 인 빈 인라인 박스를 숨겨 두고 그 위치를 재서 구한다.
+- 줄 양 끝 공백은 글자에서도 폭에서도 뺀다. 안 빼면 줄 너비가 공백 하나만큼 넓게 잡힌다.
 
-## 판형 (기준: 건설업_노무관리_가이드북_2027_251203)
+## 판형
 
-| | 값 |
+| 항목 | 값 |
 |---|---|
-| 재단 | A4 세로 210 × 297mm · CMYK |
-| 재단여백 | 사방 3mm. 가장자리에 닿는 면은 **자동으로** 재단 밖 3mm 까지 늘린다 |
-| 여백 | 위 13.3 · 아래 13.0 · 제본쪽 14.7 · 바깥쪽 16.4mm → 본문 폭 178.9mm |
-| 쪽 방향 | 홀수 = 오른쪽 면(제본 왼쪽), 짝수 = 왼쪽 면(제본 오른쪽) |
-| 캔버스 프레임 | 재단 기준 794 × 1123px |
+| 재단 | A4 210 × 297mm 세로 |
+| 재단여백 | 사방 3mm. 가장자리에 닿는 면은 자동으로 재단 밖까지 늘린다 |
+| 여백 | 위 13.3 / 아래 13.0 / 제본쪽 14.7 / 바깥쪽 16.4mm |
+| 쪽번호 | 두 자리(02, 03…), 아래에서 6.4mm, 표지에는 없음 |
+| 색 모드 | CMYK |
+| 캔버스 | 재단만 담은 794×1123px, 재단여백까지 담은 818×1147px 둘 다 받는다 |
 
-**좌표 환산** — 캔버스 px 는 96dpi 이므로 `1px = 0.75pt` 로 그대로 옮긴다.
-덕분에 글자 크기가 깔끔하게 떨어진다 (14px → 10.5pt, 16px → 12pt).
-794 × 1123px 는 210.04 × 297.18mm 로 A4 보다 아주 조금 크고,
-그 차이(사방 0.02~0.09mm)는 면 가운데 맞춤으로 흡수한다.
-
-## 맥에 받기
-
-```bash
-git clone --depth 1 --branch claude/sharp-goldberg-kg0e0z https://github.com/namiruan/kbz_guide_book.git kbz-tmp && mv kbz-tmp/"업무북 일러스트레이터 변환 스크립트" . && rm -rf kbz-tmp
-```
-
-`업무북 일러스트레이터 변환 스크립트/` 폴더가 생긴다.
-안에 판형 템플릿과 변환된 `out/booklet.jsx` 가 함께 들어 있다.
-
-변환본이 갱신될 때마다 다시 받으려면 레포를 통째로 클론해 두고 `git pull` 하는 편이 낫다.
-폴더 이름에 공백이 있으니 터미널에서는 **따옴표로 감싸거나** 탭 자동완성을 쓴다.
-
-**Illustrator 실행만 할 거면 node·python 은 필요 없다.** `.jsx` 두 개와 Pretendard 만 있으면 된다.
-아래 ①~④ 는 변환까지 맥에서 직접 돌릴 때만 해당한다 (node + playwright, python3 + Pillow 필요).
-
-## 쓰는 법
-
-### ① 캔버스 파일 받기
-
-Claude Code 가 아티팩트에서 `project/*.dc.html` 과 `project/canvas.json` 을 내려받아
-한 폴더에 둔다. 면 순서는 `canvas.json` 의 `order` 를 따른다.
-
-### ② 추출
-
-```bash
-node dc_extract.js --page pages/Main.dc.html --out ir --scale 1
-```
-
-면마다 `<이름>.ir.json`(좌표)과 `<이름>.ref.png`(대조용 렌더)가 나온다.
-
-### ③ 변환
-
-```bash
-python3 ir_to_jsx.py --ir ir/Main.ir.json ir/Page2.ir.json --out out/booklet.jsx --ai booklet.ai --pdf booklet.pdf --titles "p1 표지,p2 2027년 달라지는 것"
-```
-
-`out/booklet.jsx` 와 `out/booklet.jsx.report.md`(색 대응·글자 크기·여백 점검)가 나온다.
-`--ai`/`--pdf` 에 **상대경로**를 주면 .jsx 가 놓인 폴더 기준으로 풀리므로 다른 PC 에서도 그대로 돈다.
-
-### ④ 검증 (Illustrator 없이)
-
-```bash
-python3 ir_to_jsx.py ... --items-json out/items.json
-node items_to_svg.js out/items.json 1 palette.json > out/p1.svg
-```
-
-`.jsx` 에 들어가는 mm 수치를 그대로 SVG 로 되돌린 것이므로,
-`ref.png` 와 겹쳐 보면 좌표·재단 연장·괘선·베이스라인이 맞는지 바로 드러난다.
-
-### ⑤ Illustrator 에서 실행
-
-`booklet.jsx` 는 `guidebook-A4-template.jsx` 와 **같은 폴더** 또는 그 **바로 아래 폴더**(`out/`)에 둔다.
-저장되는 `.ai`·`.pdf` 는 `booklet.jsx` 옆에 생긴다.
-
-**Mac**
-
-```bash
-osascript -e 'tell application "Adobe Illustrator" to do javascript file "/경로/booklet.jsx"'
-```
-
-**Windows** (PowerShell)
-
-```powershell
-$ai = New-Object -ComObject Illustrator.Application; $ai.DoJavaScriptFile("C:\경로\booklet.jsx")
-```
-
-Illustrator 메뉴 `파일 ▸ 스크립트 ▸ 기타 스크립트` 로 직접 열어도 된다.
+1 CSS px = 0.75pt (96dpi). 프레임은 재단 가운데에 맞춰 앉힌다.
 
 ## 인쇄 규칙
 
-- 캔버스 HEX 는 `palette.json` 의 CMYK 로 **명시 대응**시킨다. 자동 변환에 맡기지 않는다
-- 대응이 없는 HEX 를 만나면 변환이 **멈춘다**. `palette.json` 에 추가하고 다시 돌린다
-  (급하면 `--allow-unmapped` 로 가장 가까운 견본을 쓰되, 보고서에 `대응없음` 으로 남는다)
-- 검정 계열 글자는 K100 또는 K85 **단색**. 리치 블랙을 만들지 않는다
-- PDF 는 재단표시 + 사방 3mm 재단여백으로 저장한다. **색상 프로필은 지정하지 않는다** — 인쇄소에 확인한 뒤 넣는다
-- 래스터 이미지는 RGB 로 들어간다. 변환 여부는 인쇄소에 확인한다
+- 캔버스의 HEX 는 `palette.json` 의 CMYK 로 **대응시킨다.** 자동 변환에 맡기지 않는다.
+  대응이 없으면 변환을 멈추고 목록을 띄운다(`--allow-unmapped` 로 넘길 수 있다).
+- 검정 계열 글자는 **K100 또는 K85 단색**. 리치 블랙을 만들지 않는다.
+- 기준 파일에 없던 색은 규칙으로 CMYK 를 뽑아 **새 견본**으로 넣고, 보고서에 따로 모아 적는다.
+  전부 global swatch 라 견본 값 하나만 고치면 그 색을 쓴 요소가 모두 따라온다.
+- 작은 글자에 4도 색이 쓰이면 보고서가 견본·크기별로 모아 알려 준다.
+- 사진 같은 래스터는 **RGB 그대로** 넣는다. 변환 여부와 색상 프로필은 인쇄소에 확인한다.
+- 벡터 그림(로고·QR) 안의 RGB 색은 `.jsx` 가 CMYK 견본으로 바꿔 끼운다.
+
+## 그림
+
+- `<img>` 는 잰 자리에 그대로 앉힌다.
+- `background-image` 에 `cover` 가 걸려 있으면 **보이는 부분만 미리 잘라서** 넣는다.
+  Illustrator 안에서 클리핑 마스크를 만들지 않으려고 그렇게 한다.
+- 두 끝 색이 같은 `linear-gradient` 는 덮어씌운 단색으로 보고 사각형으로 깐다.
 
 ## 글자
 
-캔버스는 화면용으로 Noto Sans KR 을 쓰지만 **인쇄물은 Pretendard** 다.
-`dc_extract.js` 는 `--font Pretendard`(기본값)로 **Pretendard 메트릭에서** 좌표를 잰다.
-따라서 .ai 파일은 정확하지만, 캔버스 화면과는 줄바꿈이 미세하게 다를 수 있다.
-맞추려면 캔버스 쪽 `font-family` 도 Pretendard 로 바꾸는 편이 낫다.
+Pretendard 를 쓴다. 굵기는 PostScript 이름으로 직접 지정한다
+(400 `Pretendard-Regular`, 600 `Pretendard-SemiBold`, 700 `Pretendard-Bold` …).
+맥에 Pretendard 가 깔려 있어야 한다.
 
-굵기는 PostScript 이름으로 간다: 400 `Pretendard-Regular` · 500 `Pretendard-Medium` ·
-600 `Pretendard-SemiBold` · 700 `Pretendard-Bold` · 900 `Pretendard-Black`.
-**Illustrator 가 도는 PC 에 Pretendard 가 설치돼 있어야 한다.**
+줄은 캔버스에서 잰 조각 단위로 **점 텍스트** 하나씩 앉힌다. 줄바꿈이 캔버스와 똑같아지는 대신
+문단으로 묶여 있지는 않다. 원고를 고치려면 캔버스를 고치고 다시 변환하는 쪽이 빠르다.
 
-### 줄 길이 맞추기
+`.jsx` 맨 위의 `FIT_LINE_WIDTH` 를 `true` 로 두면 줄마다 자간을 조금씩 건드려 캔버스와 폭을 맞춘다.
+Illustrator 의 폭 측정 기준이 브라우저와 달라 과보정될 수 있으니, 줄 끝이 눈에 띄게 어긋날 때만 켠다.
 
-`.jsx` 맨 위 `FIT_LINE_WIDTH` 는 기본 `false` 다.
-Pretendard 본래 자간으로 흐르게 두는 쪽이 안전하고, 시험 변환에서도
-켜든 끄든 차이가 없었다(다른 픽셀 0.3% 이하). 줄 끝이 눈에 띄게 어긋날 때만 `true` 로 바꾼다.
+## 대조 결과 읽는 법
+
+`verify.js` 는 두 숫자를 낸다.
+
+- **1:1** — 글자 외곽 안티에일리어싱이 섞여 글자가 빽빽한 면은 1~3% 가 보통이다.
+- **1/4** — 4분의 1로 줄여 다시 잰 값. 자리가 어긋났는지는 이 숫자로 본다. **2% 아래면 자리는 맞는 것이다.**
 
 ## 알려진 한계
 
-- **글자는 줄 단위 포인트 텍스트**로 들어간다. 캔버스와 줄바꿈이 100% 같아지는 대신,
-  Illustrator 에서 문단으로 이어 고치기는 어렵다. 원고 수정은 캔버스에서 하고 다시 뽑는다
-- CSS 테두리는 면(사각형)으로 그린다. 모서리에서 CSS 의 대각 이음매와 아주 조금 다르다
-- `background-image`(그라데이션·이미지)는 옮기지 않고 보고서에 경고로 남긴다
-- 점선은 Illustrator 파선(둥근 점)으로 바꾼다. 점 간격이 브라우저와 미세하게 다르다
+- 모서리 둥근 면은 각지게 들어간다.
+- 두 끝 색이 다른 그라디언트는 넣지 않고 보고서에 적는다.
+- `background-size` 가 `cover`·`100% 100%`·`auto` 가 아니면 늘려 넣고 보고서에 적는다.
+- 글자는 문단이 아니라 줄 단위 점 텍스트다.

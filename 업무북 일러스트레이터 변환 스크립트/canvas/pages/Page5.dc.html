@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>p5 놓치면 안 되는 필수 업무 ①</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:400;font-style:normal;font-display:block;src:url('/_blob/ae3dc6ed9b9797a0f4934acc4b91b432') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-style:normal;font-display:block;src:url('/_blob/0d9f48e00b603e22f4c95e5f91cc25db') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:600;font-style:normal;font-display:block;src:url('/_blob/e47cf352630217b819475bad1d627a2b') format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-style:normal;font-display:block;src:url('/_blob/3fe42be5e45c24cc1e193092a2bbde20') format('woff2')}
+</style>
+<style>
+body{margin:0}
+strong,b{font-weight:600}
+.ev{border:0;border-top:2px solid #163A5F;padding-top:4px;margin-bottom:22px}
+.eh{display:flex;align-items:baseline;gap:10px;padding:10px 16px;color:#FFFFFF}
+.en{font-size:14px;font-weight:700;background:#FFFFFF;padding:3px 11px;letter-spacing:-0.2px}
+.et{font-size:14px;font-weight:500;letter-spacing:-0.3px;color:#6B7580}
+.r{display:grid;grid-template-columns:86px 1fr 104px;gap:10px;padding:8px 16px;border-bottom:1px dotted #C8D0D8;align-items:baseline}
+.r:last-child{border-bottom:none}
+.tg{font-size:11px;font-weight:600;padding:2px 0;text-align:center}
+.tx{font-size:12.8px;line-height:1.5;color:#141414}
+.dd{font-size:12.5px;font-weight:600;text-align:right}
+</style>
+</helmet>
+<div style="width: 818px; height: 1147px; box-sizing: border-box; padding: 12px; background: #FFFFFF; font-family: 'Pretendard', sans-serif; color: #141414; display: flex; flex-direction: column; position: relative">
+
+  <div style="position: absolute; top: 0; right: 0; width: 26px; height: 100%; background: {{c}}"></div>
+
+  <div style="padding: 44px 62px 0 56px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h2 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -1.2px; color: {{c}}">놓치면 안 되는 필수 업무 ①</h2>
+      <span style="font-size: 14px; color: #6B7580">공사계약을 맺고 근로자를 채용할 때</span>
+    </div>
+  </div>
+
+  <div style="padding: 16px 62px 0 56px">
+
+    <div class="ev">
+      <div class="eh"><span class="en" style="color:{{c}}">공사계약 체결 시</span></div>
+      <div class="r"><span class="tg" style="background:#E8EEF4;color:#163A5F">고용·산재</span><span class="tx"><strong>사업개시신고</strong> — <strong>원수급인</strong>이 현장별로 신고하고 사업개시번호(11자리)를 받음</span><span class="dd">사업개시일+14일</span></div>
+      <div class="r"><span class="tg" style="background:#E8EEF4;color:#163A5F">고용·산재</span><span class="tx"><strong>하수급인 명세신고</strong> — <strong>원수급인의 의무</strong>. 이 신고로 하수급인관리번호(15자리)가 나와야 하수급인이 자기 근로자의 근로내용확인신고 가능</span><span class="dd">계약일+14일</span></div>
+      <div class="r"><span class="tg" style="background: rgb(232, 238, 244); color: rgb(22, 58, 95)">고용·산재</span><span class="tx"><strong>하수급인 사업주 인정 승인</strong> — 승인되면 하수급인이 <strong>11자리</strong>로 신고 + <strong>납부</strong>. <br>미승인(15자리)은 신고만, 납부는 원수급인</span><span class="dd">착공일+30일</span></div>
+      <div class="r"><span class="tg" style="background:#E8F0EB;color:#1E6B4F">건강·연금</span><span class="tx"><strong>건설현장 사업장 적용신고</strong> — 현장 단위 분리적용. 일용·상용 모두 가능</span><span class="dd">건강 14일 이내<br>연금 익월 15일</span></div>
+      <div class="r"><span class="tg" style="background:#EDEAF4;color:#5B3E8E">퇴직공제</span><span class="tx"><strong>성립신고</strong> — 공공 1억 원 이상 · 민간 50억 원 이상 공사가 대상</span><span class="dd">착공일+14일</span></div>
+      <div class="r"><span class="tg" style="background:#EDEAF4;color:#5B3E8E">퇴직공제</span><span class="tx"><strong>전자카드 단말기 설치</strong> — 설치가 어려운 현장은 설치 예외 또는 설치 계획을 신청</span><span class="dd">착공일 전일까지</span></div>
+      <div class="r"><span class="tg" style="background:#FDEDE4;color:#C0531F">키스콘</span><span class="tx"><strong>건설공사대장 통보</strong> — 도급금액 1억 원 이상(부가세 포함 · 관급자재 제외)</span><span class="dd">계약일+30일</span></div>
+      <div class="r"><span class="tg" style="background: rgb(253, 237, 228); color: rgb(192, 83, 31)">키스콘</span><span class="tx"><strong>하도급 통보</strong> — <strong>하도급업체와 도급계약을 체결하면 대상</strong>. <br>신고기한은 착공일이 아니라 하도급계약 체결이 기준</span><span class="dd">하도급계약 체결일+30일</span></div>
+    </div>
+
+    <div class="ev">
+      <div class="eh"><span class="en" style="color:{{c}}">근로자 채용 시</span></div>
+      <div style="padding: 7px 16px 3px 16px; font-size: 11.5px; font-weight: 600; color: #6B7580">공통 — 상용 · 일용 모두</div>
+      <div class="r"><span class="tg" style="background:#F2F4F6;color:#4A5663">근로기준법</span><span class="tx"><strong>근로계약서</strong> 작성·교부 — 체결 시점에 교부. 하루만 근무해도 대상</span><span class="dd">계약 체결 시</span></div>
+      <div style="padding: 7px 16px 3px 16px; font-size: 11.5px; font-weight: 600; color: #6B7580; border-top: 1px solid #E8EBEF">상용근로자</div>
+      <div class="r"><span class="tg" style="background:#E8EEF4;color:#163A5F">고용·산재</span><span class="tx">피보험자격 <strong>취득신고</strong></span><span class="dd">익월 15일</span></div>
+      <div class="r"><span class="tg" style="background:#E8F0EB;color:#1E6B4F">건강·연금</span><span class="tx">직장가입자 <strong>취득신고</strong> · 피부양자 등록</span><span class="dd">건강 14일 이내<br>연금 익월 15일</span></div>
+    </div>
+
+    <div class="ev">
+      <div class="eh"><span class="en" style="color:{{c}}">근로자 변동 시</span></div>
+      <div class="r"><span class="tg" style="background:#E8EEF4;color:#163A5F">고용·산재</span><span class="tx">피보험자격 <strong>상실 · 내용변경 · 정정</strong> 신고 · 이직확인서(근로자 요청 시)</span><span class="dd">익월 15일</span></div>
+      <div class="r"><span class="tg" style="background:#E8F0EB;color:#1E6B4F">건강·연금</span><span class="tx">직장가입자 <strong>상실 · 내용변경 · 정정</strong> 신고 · 휴직·복직, 납부예외·납부재개</span><span class="dd">건강 14일 이내<br>연금 익월 15일</span></div>
+      <div class="r"><span class="tg" style="background: rgb(232, 240, 235); color: rgb(30, 107, 79)">건강·연금</span><span class="tx"><strong>근무처 변동신고</strong> — 다른 현장으로 옮겼을 때. <br>직장가입자(근무처·근무내역)변동신고서로 신고</span><span class="dd">변동일+14일</span></div>
+      <div class="r"><span class="tg" style="background:#EDEAF4;color:#5B3E8E">퇴직공제</span><span class="tx">근로내역 <strong>정정</strong> — 일수 · 인적사항 오류 확인 시</span><span class="dd">확인 즉시</span></div>
+      <div class="r"><span class="tg" style="background: rgb(242, 244, 246); color: rgb(74, 86, 99)">근로기준법</span><span class="tx">계약 내용이 바뀌면 <strong>근로계약서 재교부</strong>&nbsp;<br>퇴직 시 <strong>남은 임금 · 수당 · 퇴직금 지급</strong>(금품청산)</span><span class="dd">퇴직 후 14일</span></div>
+    </div>
+
+  </div>
+
+  <div style="flex: 1"></div>
+
+
+  <div style="position: absolute; bottom: 38px; right: 74px; font-size: 11px; font-weight: 600; line-height: 1; color: #8A939C; letter-spacing: 0.3px">05</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"c":{"editor":"color","default":"#2E5A7A"},"a":{"editor":"color","default":"#C0531F"},"$preview":{"width":818,"height":1147}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { c: this.props.c ?? '#2E5A7A', a: this.props.a ?? '#C0531F' };
+  }
+}
+</script>
+</body>
+</html>

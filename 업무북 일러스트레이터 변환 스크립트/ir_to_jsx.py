@@ -13,7 +13,8 @@ ir_to_jsx.py — dc_extract.js 가 뽑은 레이아웃 IR 을 Illustrator 실행
 색 규칙
     palette.json 의 map 에 없는 HEX 를 만나면 중단한다. --allow-unmapped 로 넘길 수 있다.
 """
-import argparse, json, os, sys, datetime
+import argparse, io, json, os, re, shutil, sys, datetime
+from urllib.parse import unquote, urlparse
 
 MM_PER_PX = 25.4 / 96.0
 TRIM_W, TRIM_H = 210.0, 297.0
@@ -78,6 +79,56 @@ class Palette:
         return self.psnames[w]
 
 
+SVG_COLOR = re.compile(r'(?:fill|stroke)\s*[:=]\s*["\']?(#[0-9A-Fa-f]{6})')
+
+
+def svg_colors(path):
+    """SVG 안에 박힌 색을 모은다 — 벡터 로고·QR 도 CMYK 로 바꿔 넣기 위해."""
+    try:
+        t = io.open(path, encoding='utf-8', errors='replace').read()
+    except Exception:
+        return []
+    seen = []
+    for h in SVG_COLOR.findall(t):
+        h = h.upper()
+        if h not in seen:
+            seen.append(h)
+    return seen
+
+
+def prepare_image(src_url, crop, assets_out, rep):
+    """IR 의 그림 하나를 .jsx 옆 assets 폴더에 놓고, 거기 상대경로를 돌려준다.
+    배경이 cover 로 잘려 있으면 미리 잘라 둔다 — Illustrator 에서 마스크를 만들지 않으려고."""
+    src = unquote(urlparse(src_url).path) if src_url.startswith('file:') else src_url
+    if not os.path.exists(src):
+        rep.setdefault('missing_images', []).append(src_url)
+        return None, []
+    os.makedirs(assets_out, exist_ok=True)
+    stem, ext = os.path.splitext(os.path.basename(src))
+    if crop:
+        from PIL import Image as PILImage
+        im = PILImage.open(src)
+        box = (max(0, int(round(crop['x']))), max(0, int(round(crop['y']))),
+               min(im.width,  int(round(crop['x'] + crop['w']))),
+               min(im.height, int(round(crop['y'] + crop['h']))))
+        im = im.crop(box)
+        name = stem + '-crop' + ('.jpg' if ext.lower() in ('.jpg', '.jpeg') else ext)
+        dst = os.path.join(assets_out, name)
+        if ext.lower() in ('.jpg', '.jpeg'):
+            im.convert('RGB').save(dst, quality=95, subsampling=0)
+        else:
+            im.save(dst)
+        rep.setdefault('images', []).append(
+            '%s → %dx%d 로 잘라냄 (원본 %s)' % (name, im.width, im.height, os.path.basename(src)))
+    else:
+        name = stem + ext
+        dst = os.path.join(assets_out, name)
+        if os.path.abspath(src) != os.path.abspath(dst):
+            shutil.copyfile(src, dst)
+        rep.setdefault('images', []).append('%s → 그대로 사용' % name)
+    return 'assets/' + name, (svg_colors(dst) if ext.lower() == '.svg' else [])
+
+
 class Page:
     def __init__(self, ir, index, title=None):
         self.ir = ir
@@ -94,7 +145,7 @@ class Page:
     def ml(self, px): return px * MM_PER_PX          # 길이
 
 
-def build_items(page: Page, pal: Palette, rep: dict):
+def build_items(page: Page, pal: Palette, rep: dict, assets_out: str):
     ir = page.ir
     items = []
     use = rep.setdefault('colors', {})
@@ -112,7 +163,27 @@ def build_items(page: Page, pal: Palette, rep: dict):
         rep.setdefault('unmapped', set()).add(hexv)
         return rec['swatch']
 
-    merged = ([('box', b) for b in ir['boxes']] + [('run', r) for r in ir['runs']])
+    def bleed_fit(x, y, w, h, tag):
+        """지면 가장자리에 닿은 요소는 재단선 밖 3mm 에 딱 맞춘다.
+        캔버스 프레임이 이미 재단여백을 품고 있어도(818x1147) 같은 자리로 떨어진다."""
+        bl = {'l': x <= EDGE_TOL_PX, 't': y <= EDGE_TOL_PX,
+              'r': x + w >= page.fw - EDGE_TOL_PX, 'b': y + h >= page.fh - EDGE_TOL_PX}
+        X0, Y0 = page.mx(x), page.my(y)
+        X1, Y1 = X0 + page.ml(w), Y0 + page.ml(h)
+        # 재단여백은 모자라면 늘리되 이미 더 나가 있으면 그대로 둔다.
+        # 캔버스 프레임이 재단여백을 품고 있을 때(818x1147) 여백을 깎지 않으려고.
+        if bl['l']: X0 = min(X0, -BLEED)
+        if bl['t']: Y0 = min(Y0, -BLEED)
+        if bl['r']: X1 = max(X1, TRIM_W + BLEED)
+        if bl['b']: Y1 = max(Y1, TRIM_H + BLEED)
+        X, Y, W, H = X0, Y0, X1 - X0, Y1 - Y0
+        if any(bl.values()):
+            rep.setdefault('bleed', []).append(
+                '%s %s → 재단 밖 3mm 에 맞춤' % (tag, ''.join(k for k, s in bl.items() if s)))
+        return X, Y, W, H
+
+    merged = ([('box', b) for b in ir['boxes']] + [('run', r) for r in ir['runs']]
+              + [('img', m) for m in ir.get('images', [])])
     merged.sort(key=lambda t: t[1]['z'])
 
     for kind, v in merged:
@@ -122,20 +193,10 @@ def build_items(page: Page, pal: Palette, rep: dict):
                 if v.get('isRoot') and v['color'].upper() == '#FFFFFF':
                     rep.setdefault('skipped', []).append('지면 전체 흰 바탕 — 종이색이므로 생략')
                     continue
-                # 재단까지 닿는 면은 재단선 밖 3mm 까지 늘린다
-                bl = {'l': x <= EDGE_TOL_PX, 't': y <= EDGE_TOL_PX,
-                      'r': x + w >= page.fw - EDGE_TOL_PX, 'b': y + h >= page.fh - EDGE_TOL_PX}
-                X, Y = page.mx(x), page.my(y)
-                W, H = page.ml(w), page.ml(h)
-                if bl['l']: X -= BLEED + page.ox; W += BLEED + page.ox
-                if bl['t']: Y -= BLEED + page.oy; H += BLEED + page.oy
-                if bl['r']: W += BLEED + page.ox
-                if bl['b']: H += BLEED + page.oy
-                if any(bl.values()):
-                    rep.setdefault('bleed', []).append(
-                        '%s %s → 재단 밖 3mm 연장' % (v['tag'], ''.join(k for k, s in bl.items() if s)))
+                X, Y, W, H = bleed_fit(x, y, w, h, v['tag'])
                 items.append(['R', num(X), num(Y), num(W), num(H),
-                              swatch(v['color'], '면'), num(v.get('alpha', 1), 3)])
+                              swatch(v['color'], '면'), num(v.get('alpha', 1), 3),
+                              v['color'].upper()])
             else:
                 t = v['thickness']
                 side = v['side']
@@ -147,7 +208,8 @@ def build_items(page: Page, pal: Palette, rep: dict):
                     else:                bx, by, bw, bh = x + w - t, y, t, h
                     items.append(['R', num(page.mx(bx)), num(page.my(by)),
                                   num(page.ml(bw)), num(page.ml(bh)),
-                                  swatch(v['color'], '괘선'), num(v.get('alpha', 1), 3)])
+                                  swatch(v['color'], '괘선'), num(v.get('alpha', 1), 3),
+                                  v['color'].upper()])
                 else:
                     tm = page.ml(t)
                     if side == 'top':      p1, p2 = (x, y + t / 2), (x + w, y + t / 2)
@@ -158,14 +220,26 @@ def build_items(page: Page, pal: Palette, rep: dict):
                     items.append(['L', num(page.mx(p1[0])), num(page.my(p1[1])),
                                   num(page.mx(p2[0])), num(page.my(p2[1])),
                                   swatch(v['color'], '점선'), num(tm, 4),
-                                  [num(d, 4) for d in dash]])
+                                  [num(d, 4) for d in dash], v['color'].upper()])
+        elif kind == 'img':
+            path, cols = prepare_image(v['src'], v.get('crop'), assets_out, rep)
+            if not path:
+                continue
+            X, Y, W, H = bleed_fit(v['x'], v['y'], v['w'], v['h'], '그림')
+            table = [[c, swatch(c, '그림 속 색')] for c in cols]
+            items.append(['I', num(X), num(Y), num(W), num(H), path, table, None])
         else:
             size_pt = v['fontSize'] * 0.75
             tracking = int(round(v['letterSpacing'] / v['fontSize'] * 1000)) if v['fontSize'] else 0
             items.append(['T', num(page.mx(v['x'])), num(page.my(v['top'] + v['toBaseline'])),
                           v['text'], pal.ps(v['weight']), num(size_pt, 2), tracking,
                           swatch(v['color'], '글자'), num(v.get('alpha', 1), 3),
-                          num(page.ml(v['w']))])
+                          num(page.ml(v['w'])), v['color'].upper()])
+            sw4 = pal.swatches.get(items[-1][7])
+            if sw4 and size_pt < 12 and sum(1 for ch in 'cmyk' if sw4.get(ch, 0) > 0) >= 3:
+                key = (items[-1][7], round(size_pt, 1))
+                fc = rep.setdefault('fourcolor', {}).setdefault(key, {'n': 0, 'eg': v['text'][:16]})
+                fc['n'] += 1
             rep.setdefault('sizes', {}).setdefault(
                 (num(size_pt, 2), pal.ps(v['weight'])), 0)
             rep['sizes'][(num(size_pt, 2), pal.ps(v['weight']))] += 1
@@ -178,6 +252,9 @@ def jsx_item(it):
     if it[0] == 'L':
         return '["L",%s,%s,%s,%s,%s,%s,[%s]]' % (
             it[1], it[2], it[3], it[4], esc(it[5]), it[6], ','.join(str(d) for d in it[7]))
+    if it[0] == 'I':
+        tbl = ','.join('[%s,%s]' % (esc(h), esc(n)) for h, n in it[6])
+        return '["I",%s,%s,%s,%s,%s,[%s]]' % (it[1], it[2], it[3], it[4], esc(it[5]), tbl)
     return '["T",%s,%s,%s,%s,%s,%s,%s,%s,%s]' % (
         it[1], it[2], esc(it[3]), esc(it[4]), it[5], it[6], esc(it[7]), it[8], it[9])
 
@@ -217,6 +294,8 @@ function draw(lay, items) {
       GB.rect(lay, it[1], it[2], it[3], it[4], it[5], it[6]);
     } else if (it[0] == "L") {
       GB.line(lay, it[1], it[2], it[3], it[4], it[5], it[6], it[7]);
+    } else if (it[0] == "I") {
+      GB.place(lay, it[1], it[2], it[3], it[4], __here + "/" + it[5], it[6]);
     } else {
       GB.text(lay, it[1], it[2], it[3], {
         font: it[4], size: it[5], tracking: it[6],
@@ -252,6 +331,8 @@ def main():
     ap.add_argument('--titles', default=None, help='쉼표로 구분한 면 이름')
     ap.add_argument('--allow-unmapped', action='store_true')
     ap.add_argument('--fit-width', action='store_true', help='자간으로 줄 길이를 캔버스와 강제로 맞춘다')
+    ap.add_argument('--assets-out', default=None,
+                    help='그림을 놓을 폴더. 기본값은 .jsx 옆의 assets/')
     ap.add_argument('--items-json', default=None, help='검증용 — 실제로 Illustrator 에 넘기는 수치를 JSON 으로도 쓴다')
     a = ap.parse_args()
 
@@ -262,10 +343,11 @@ def main():
         ir = json.load(open(p, encoding='utf-8'))
         pages.append(Page(ir, i, titles[i].strip() if i < len(titles) else None))
 
+    assets_out = a.assets_out or os.path.join(os.path.dirname(os.path.abspath(a.out)), 'assets')
     rep = {}
     blocks = []
     for pg in pages:
-        items = build_items(pg, pal, rep)
+        items = build_items(pg, pal, rep, assets_out)
         blocks.append((pg, items))
 
     unmapped = sorted(rep.get('unmapped', set()))
@@ -327,44 +409,90 @@ def write_report(path, name, blocks, rep, pal):
          '## 면', '',
          '판형 기준 여백: 위 13.3 / 아래 13.0 / 제본쪽 14.7 / 바깥쪽 16.4mm.',
          '홀수 쪽은 오른쪽 면(제본 왼쪽), 짝수 쪽은 왼쪽 면(제본 오른쪽)이다.', '',
-         '| 쪽 | 이름 | 객체 | 기준 여백 좌/우 | 글자 실측 좌/우 | 판정 |',
-         '|---|---|---|---|---|---|']
+         '판정은 판면(글상자·면)의 좌우 여백으로 한다. 글자 실측은 참고값으로,',
+         '가장 긴 줄이 제본쪽까지 닿지 않으면 기준보다 크게 나온다.', '',
+         '| 쪽 | 이름 | 객체 | 기준 여백 좌/우 | 판면 실측 좌/우 | 글자 실측 좌/우 | 판정 |',
+         '|---|---|---|---|---|---|---|']
     for pg, items in blocks:
         odd = pg.no % 2 == 1
         inner, outer = 14.7, 16.4
         left, right = (inner, outer) if odd else (outer, inner)
         side = '오른쪽 면' if odd else '왼쪽 면'
         txt = [it for it in items if it[0] == 'T']
-        if pg.no == 1:
-            tl = min((it[1] for it in txt), default=0)
-            tr = TRIM_W - max((it[1] + it[9] for it in txt), default=TRIM_W)
-            L.append('| %d | %s | %d | 표지 — 좌우 대칭 | %.1f / %.1f mm | 표지는 제본쪽/바깥쪽 규칙 적용 안 함 |'
-                     % (pg.no, pg.title, len(items), tl, tr))
-            continue
-        if txt:
-            ml = min(it[1] for it in txt)
-            mr = TRIM_W - max(it[1] + it[9] for it in txt)
-            ok = '맞음' if (abs(ml - left) < 1.2 and abs(mr - right) < 1.2) else \
-                 ('좌우 뒤바뀜 — 면 방향 확인' if (abs(ml - right) < 1.2 and abs(mr - left) < 1.2) else '기준과 다름')
-            meas = '%.1f / %.1f mm' % (ml, mr)
+        # 판면 = 재단 안쪽에 놓인 넓은 면. 글상자의 좌우 끝을 이것으로 읽는다.
+        box = [it for it in items if it[0] == 'R' and it[3] > 20 and it[1] > -1]
+        tl = min((it[1] for it in txt), default=0.0)
+        tr = TRIM_W - max((it[1] + it[9] for it in txt), default=TRIM_W)
+        tmeas = '%.1f / %.1f mm' % (tl, tr)
+        if box:
+            bl = min(it[1] for it in box)
+            br = TRIM_W - max(it[1] + it[3] for it in box)
+            bmeas = '%.1f / %.1f mm' % (bl, br)
         else:
-            meas, ok = '—', '—'
-        L.append('| %d | %s | %d | %.1f / %.1f mm (%s) | %s | %s |'
-                 % (pg.no, pg.title, len(items), left, right, side, meas, ok))
+            bl = br = None
+            bmeas = '—'
+        # 앞표지와 뒷표지는 제본쪽/바깥쪽 규칙을 따르지 않는다
+        if pg.no == 1 or pg.no == len(blocks):
+            L.append('| %d | %s | %d | 표지 — 좌우 대칭 | %s | %s | 표지는 제본쪽/바깥쪽 규칙 적용 안 함 |'
+                     % (pg.no, pg.title, len(items), bmeas, tmeas))
+            continue
+        if bl is None:
+            ok = '—'
+        elif abs(bl - left) < 1.2 and abs(br - right) < 1.2:
+            ok = '맞음'
+        elif abs(bl - right) < 1.2 and abs(br - left) < 1.2:
+            ok = '좌우 뒤바뀜 — 면 방향 확인'
+        else:
+            ok = '기준과 다름'
+        L.append('| %d | %s | %d | %.1f / %.1f mm (%s) | %s | %s | %s |'
+                 % (pg.no, pg.title, len(items), left, right, side, bmeas, tmeas, ok))
     L += ['', '## 색 대응', '', '| 캔버스 HEX | CMYK 견본 | 정확도 | 쓰임 | 비고 |', '|---|---|---|---|---|']
     for h, v in sorted(rep.get('colors', {}).items(), key=lambda kv: -kv[1]['count']):
         s = pal.swatches.get(v['swatch'], {})
         cm = 'C%s M%s Y%s K%s' % (s.get('c'), s.get('m'), s.get('y'), s.get('k'))
         L.append('| %s | %s (%s) | %s | %s ×%d | %s |' %
                  (h, v['swatch'], cm, v['fit'], '·'.join(sorted(v['where'])), v['count'], v.get('note', '')))
-    bad = [h for h, v in rep.get('colors', {}).items() if v['fit'] in ('근사', '미대응', '대응없음')]
-    L += ['', '### 확인이 필요한 색', '']
-    L += ['- 없음'] if not bad else ['- `%s` → %s (%s) — %s' % (h, rep['colors'][h]['swatch'],
-                                                               rep['colors'][h]['fit'], rep['colors'][h].get('note', ''))
+    cols = rep.get('colors', {})
+    fresh = [h for h, v in cols.items() if v['fit'] == '신규']
+    bad   = [h for h, v in cols.items() if v['fit'] in ('근사', '미대응', '대응없음')]
+    if fresh:
+        L += ['', '### 새로 만든 견본 — 값 확인이 필요합니다', '',
+              '기준 파일(건설업_노무관리_가이드북_2027_251203)에 없던 색입니다.',
+              'CMYK 는 규칙으로 뽑은 값이라 제가 정한 것이고, 인쇄소 기준이 따로 있으면 그 값이 맞습니다.',
+              '모두 global swatch 로 들어가 있어서 Illustrator 견본 패널에서 값 하나만 고치면',
+              '그 색을 쓴 요소가 전부 따라옵니다.', '']
+        for h in sorted(fresh, key=lambda h: -cols[h]['count']):
+            sw = pal.swatches.get(cols[h]['swatch'], {})
+            L.append('- `%s` → **%s** (C%s M%s Y%s K%s) — %s ×%d'
+                     % (h, cols[h]['swatch'], sw.get('c'), sw.get('m'), sw.get('y'), sw.get('k'),
+                        '·'.join(sorted(cols[h]['where'])), cols[h]['count']))
+        # 면으로만 쓰이고 잉크가 거의 안 들어가는, 서로 구분이 안 되는 옅은 색들
+        pale = sorted(h for h in fresh
+                      if cols[h]['where'] <= {'면'}
+                      and sum(pal.swatches.get(cols[h]['swatch'], {}).get(c, 0) for c in 'cmyk') <= 12)
+        if len(pale) > 2:
+            L += ['', '  거의 같은 옅은 면이 %d종 있습니다 — %s.' % (len(pale), ', '.join('`%s`' % h for h in pale)),
+                  '  인쇄에서는 서로 구분되지 않으니 몇 개로 합치는 편이 깔끔합니다.']
+    L += ['', '### 기존 견본으로 대신한 색', '']
+    L += ['- 없음'] if not bad else ['- `%s` → %s (%s) — %s' % (h, cols[h]['swatch'],
+                                                               cols[h]['fit'], cols[h].get('note', ''))
                                      for h in bad]
     L += ['', '## 글자 크기', '', '| pt | 폰트 | 줄 수 |', '|---|---|---|']
     for (pt, ps), n in sorted(rep.get('sizes', {}).items(), key=lambda kv: -kv[0][0]):
         L.append('| %s | %s | %d |' % (pt, ps, n))
+    if rep.get('images'):
+        L += ['', '## 그림', ''] + ['- %s' % s for s in rep['images']]
+    if rep.get('missing_images'):
+        L += ['', '### 찾지 못한 그림', ''] + ['- %s' % s for s in rep['missing_images']]
+    if rep.get('fourcolor'):
+        L += ['', '## 작은 글자에 쓰인 4도 색', '',
+              '작은 글자를 네 판으로 찍으면 핀이 조금만 어긋나도 테가 집니다.',
+              '먹 단색으로 바꿀지 확인해 주세요.', '']
+        L += ['| 견본 | CMYK | 크기 | 줄 수 | 예 |', '|---|---|---|---|---|']
+        for (nm, pt), fc in sorted(rep['fourcolor'].items(), key=lambda kv: -kv[1]['n']):
+            sv = pal.swatches.get(nm, {})
+            L.append('| %s | C%s M%s Y%s K%s | %spt | %d | %s |'
+                     % (nm, sv.get('c'), sv.get('m'), sv.get('y'), sv.get('k'), pt, fc['n'], fc['eg']))
     if rep.get('bleed'):
         L += ['', '## 재단 밖으로 늘린 요소', ''] + ['- %s' % s for s in sorted(set(rep['bleed']))]
     if rep.get('skipped'):

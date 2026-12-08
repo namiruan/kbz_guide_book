@@ -289,10 +289,64 @@ var GB = (function () {
     }
   }
 
+  /* ---------- 그림 ---------- */
+  function h2(v) {
+    var t = Math.round(v).toString(16).toUpperCase();
+    return t.length < 2 ? "0" + t : t;
+  }
+  function hexOf(c) {
+    if (c.typename == "RGBColor") return "#" + h2(c.red) + h2(c.green) + h2(c.blue);
+    if (c.typename == "GrayColor") {
+      var v = 255 * (100 - c.gray) / 100;
+      return "#" + h2(v) + h2(v) + h2(v);
+    }
+    return null;
+  }
+  function lookupColor(c, table) {
+    var hx = hexOf(c);
+    if (!hx) return null;
+    for (var i = 0; i < table.length; i++) if (table[i][0] == hx) return color(table[i][1]);
+    warn("\uADF8\uB9BC \uC18D \uC0C9\uC774 \uACAC\uBCF8\uC5D0 \uC5C6\uC2B5\uB2C8\uB2E4: " + hx);
+    return null;
+  }
+  function remapIn(item, table) {
+    var i;
+    if (item.typename == "GroupItem") {
+      for (i = 0; i < item.pageItems.length; i++) remapIn(item.pageItems[i], table);
+      return;
+    }
+    if (item.typename == "CompoundPathItem") {
+      for (i = 0; i < item.pathItems.length; i++) remapIn(item.pathItems[i], table);
+      return;
+    }
+    if (item.typename != "PathItem") return;
+    if (item.filled)  item.fillColor   = lookupColor(item.fillColor, table)   || item.fillColor;
+    if (item.stroked) item.strokeColor = lookupColor(item.strokeColor, table) || item.strokeColor;
+  }
+  /* 그림 한 장을 x,y(왼쪽 위, mm) 자리에 w*h(mm) 크기로 앉힌다.
+     remap 이 있으면 벡터 그림 안의 RGB 색을 CMYK 견본으로 바꿔 끼운다.
+     사진 같은 래스터는 RGB 그대로 둔다(인쇄소 확인 사항). */
+  function place(lay, x, y, w, h, path, remap) {
+    var f = new File(path);
+    if (!f.exists) { warn("\uADF8\uB9BC \uD30C\uC77C\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: " + path); return null; }
+    var pi = lay.placedItems.add();
+    pi.file = f;
+    pi.width = mm(w);
+    pi.height = mm(h);
+    pi.position = [X(x), Y(y)];
+    var item = pi;
+    try { pi.embed(); item = lay.pageItems[0]; }
+    catch (e) { warn("\uADF8\uB9BC\uC744 \uD30C\uC77C\uC5D0 \uD3EC\uD568\uC2DC\uD0A4\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: " + path); }
+    if (remap && remap.length && item) {
+      try { remapIn(item, remap); } catch (e2) { warn("\uADF8\uB9BC \uC18D \uC0C9\uC744 \uBC14\uAFB8\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: " + path); }
+    }
+    return item;
+  }
+
   return {
     SPEC: SPEC, mm: mm, begin: begin, page: page, layer: layer,
     rect: rect, line: line, text: text, guides: guides, marginsFor: marginsFor,
-    color: color, font: font, save: save, X: X, Y: Y,
+    color: color, font: font, save: save, X: X, Y: Y, place: place,
     warnings: getWarnings, warn: warn,
     doc: function () { return doc; }
   };

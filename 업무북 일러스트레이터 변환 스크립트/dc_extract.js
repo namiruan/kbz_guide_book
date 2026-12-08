@@ -20,13 +20,14 @@ const pagePath = arg('page');
 const outDir = arg('out');
 const forceFont = arg('font', 'Pretendard');
 const scale = parseFloat(arg('scale', '2'));
+const assetsDir = arg('assets', '');
 if (!pagePath || !outDir) {
   console.error('사용법: node dc_extract.js --page <file.dc.html> --out <dir> [--font Pretendard]');
   process.exit(2);
 }
 
 /* ---------- 1. .dc.html → 단독 실행 가능한 HTML ---------- */
-function buildStandalone(src, fontOverride) {
+function buildStandalone(src, fontOverride, assetsDir) {
   const warnings = [];
 
   // data-props 의 기본값을 뽑는다
@@ -59,6 +60,20 @@ function buildStandalone(src, fontOverride) {
 
   // 외부 폰트 링크는 제거하고(네트워크 차단 환경 대비) 지정 폰트로 강제한다
   helmet = helmet.replace(/<link[^>]*fonts\.googleapis[^>]*>/g, '');
+  // 캔버스가 심어둔 @font-face(woff2, /_blob/…)는 걷어낸다.
+  // 인쇄본을 짜는 Illustrator 가 쓰는 글꼴과 같은 글꼴로 재야 좌표가 맞는다.
+  helmet = helmet.replace(/@font-face\s*\{[^}]*\/_blob\/[^}]*\}/g, '');
+
+  // /_blob/<id> → 내려받아 둔 에셋 파일
+  const blobMap = {};
+  if (assetsDir && fs.existsSync(assetsDir)) {
+    for (const f of fs.readdirSync(assetsDir)) blobMap[f.replace(/\.[^.]+$/, '')] = 'file://' + path.resolve(assetsDir, f);
+  }
+  inner = inner.replace(/\/_blob\/([a-zA-Z0-9]+)/g, (m, id) => {
+    if (blobMap[id]) return blobMap[id];
+    warnings.push('에셋을 찾지 못했습니다: ' + id);
+    return m;
+  });
   const fontCss = fontOverride
     ? `<style>*{font-family:'${fontOverride}','Pretendard',sans-serif !important;}</style>`
     : '';
@@ -72,7 +87,7 @@ ${fontCss}
 }
 
 /* ---------- 2. 브라우저 안에서 도는 추출 로직 ---------- */
-const EXTRACT = function () {
+const EXTRACT = async function () {
   const root = document.body.firstElementChild;
   const R0 = root.getBoundingClientRect();
   const OX = R0.left, OY = R0.top;
@@ -87,6 +102,19 @@ const EXTRACT = function () {
     if (a === 0) return null;
     const hex = '#' + [p[0], p[1], p[2]].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('').toUpperCase();
     return { hex, a: Math.round(a * 1000) / 1000 };
+  };
+
+  // background-image / background-size 처럼 쉼표로 겹쳐 쓴 값을 레이어별로 가른다
+  const splitLayers = (s) => {
+    const out = []; let d = 0, cur = '';
+    for (const ch of s) {
+      if (ch === '(') d++;
+      else if (ch === ')') d--;
+      else if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
   };
 
   // 베이스라인 실측 — 크로미움이 폰트 메트릭을 정수로 반올림하므로
@@ -120,6 +148,8 @@ const EXTRACT = function () {
 
   const boxes = [];
   const runs = [];
+  const images = [];
+  const bgTasks = [];
   const warnings = [];
   const colors = {};
   const noteColor = (hex, where) => { if (!hex) return; (colors[hex] = colors[hex] || { count: 0, uses: [] }).count++; if (colors[hex].uses.length < 4) colors[hex].uses.push(where); };
@@ -141,7 +171,45 @@ const EXTRACT = function () {
     };
 
     if (cs.backgroundImage && cs.backgroundImage !== 'none') {
-      warnings.push({ kind: 'background-image', z, value: cs.backgroundImage.slice(0, 120) });
+      const layers = splitLayers(cs.backgroundImage);
+      const sizes = splitLayers(cs.backgroundSize);
+      const poss = splitLayers(cs.backgroundPosition);
+      // CSS 는 첫 레이어가 맨 위에 깔린다. 아래에서 위로 쌓이도록 번호를 뒤집어 매긴다.
+      layers.forEach((layer, i) => {
+        if (layer === 'none') return;   // 색만 지정한 레이어
+        const sub = z + (layers.length - i) * 0.2;
+        const um = layer.match(/^url\(["']?([\s\S]*?)["']?\)$/);
+        if (um) {
+          bgTasks.push({ z: sub, url: um[1], ew: r.width, eh: r.height, ex: base.x, ey: base.y,
+                         size: sizes[i] || sizes[0] || 'auto',
+                         pos: poss[i] || poss[0] || '0% 0%', tag: base.tag });
+          return;
+        }
+        if (/gradient\(/.test(layer)) {
+          const parsed = (layer.match(/rgba?\([^)]*\)/g) || []).map(parseRGBA).filter(Boolean);
+          const flat = parsed.length && parsed.every((p) => p.hex === parsed[0].hex && p.a === parsed[0].a);
+          if (flat) {
+            // 두 끝 색이 같은 그라디언트는 그냥 덮어씌운 단색이다
+            boxes.push({ z: sub, tag: base.tag, x: base.x, y: base.y, w: base.w, h: base.h,
+                         type: 'fill', color: parsed[0].hex, alpha: parsed[0].a,
+                         radius: [0, 0, 0, 0], isRoot: false });
+            noteColor(parsed[0].hex, 'gradient:' + base.tag);
+          } else {
+            warnings.push({ kind: 'gradient', z: sub, value: layer.slice(0, 160) });
+          }
+          return;
+        }
+        warnings.push({ kind: 'background-image', z: sub, value: layer.slice(0, 160) });
+      });
+    }
+
+    if (el.tagName === 'IMG') {
+      if (cs.objectFit && cs.objectFit !== 'fill' && cs.objectFit !== 'none') {
+        warnings.push({ kind: 'object-fit', z, value: cs.objectFit });
+      }
+      images.push({ z: z + 0.5, src: el.currentSrc || el.src,
+                    x: base.x, y: base.y, w: base.w, h: base.h,
+                    crop: null, natural: [el.naturalWidth, el.naturalHeight], tag: 'img' });
     }
 
     const bg = parseRGBA(cs.backgroundColor);
@@ -161,6 +229,40 @@ const EXTRACT = function () {
       boxes.push({ ...base, type: 'border', side: side.toLowerCase(), thickness: px(w), style, color: c.hex, alpha: c.a });
       noteColor(c.hex, 'border:' + base.tag);
     }
+  }
+
+  /* --- 배경 이미지: 원본 크기를 재서 보이는 조각만 잘라낸다 --- */
+  const pctOf = (v) => {
+    if (/%$/.test(v)) return parseFloat(v) / 100;
+    if (v === 'center') return 0.5;
+    if (v === 'left' || v === 'top') return 0;
+    if (v === 'right' || v === 'bottom') return 1;
+    return 0.5;
+  };
+  for (const t of bgTasks) {
+    let nw = 0, nh = 0;
+    try {
+      const im = new Image();
+      im.src = t.url;
+      await im.decode();
+      nw = im.naturalWidth; nh = im.naturalHeight;
+    } catch (e) {
+      warnings.push({ kind: 'image-load', z: t.z, value: String(t.url).slice(-48) });
+      continue;
+    }
+    let crop = null;
+    if (/\bcover\b/.test(t.size)) {
+      const sc = Math.max(t.ew / nw, t.eh / nh);
+      const pp = t.pos.split(/\s+/);
+      const fx = pctOf(pp[0] || 'center');
+      const fy = pctOf(pp[1] || 'center');
+      crop = { x: px((nw - t.ew / sc) * fx), y: px((nh - t.eh / sc) * fy),
+               w: px(t.ew / sc), h: px(t.eh / sc) };
+    } else if (!/^auto|100% 100%/.test(t.size)) {
+      warnings.push({ kind: 'background-size', z: t.z, value: t.size });
+    }
+    images.push({ z: t.z, src: t.url, x: t.ex, y: t.ey, w: px(t.ew), h: px(t.eh),
+                  crop, natural: [nw, nh], tag: t.tag });
   }
 
   /* --- 텍스트(줄 단위 런) --- */
@@ -235,7 +337,7 @@ const EXTRACT = function () {
 
   return {
     frame: { w: px(R0.width), h: px(R0.height) },
-    boxes, runs, warnings,
+    boxes, runs, images, warnings,
     colors: Object.entries(colors).map(([hex, v]) => ({ hex, count: v.count, uses: v.uses }))
                  .sort((a, b) => b.count - a.count)
   };
@@ -244,7 +346,11 @@ const EXTRACT = function () {
 /* ---------- 3. 실행 ---------- */
 (async () => {
   const src = fs.readFileSync(pagePath, 'utf8');
-  const { html, props, warnings } = buildStandalone(src, forceFont);
+  const { html, props, warnings } = buildStandalone(src, forceFont, assetsDir);
+  // 뷰포트는 캔버스 프레임 크기에 맞춘다(없으면 A4 재단 크기)
+  const fdm = src.match(/width:\s*(\d+)px;\s*height:\s*(\d+)px/);
+  const vw = parseInt(arg('w', fdm ? fdm[1] : '794'), 10);
+  const vh = parseInt(arg('h', fdm ? fdm[2] : '1123'), 10);
   fs.mkdirSync(outDir, { recursive: true });
 
   const name = path.basename(pagePath).replace(/\.dc\.html$/, '').replace(/\.html$/, '');
@@ -255,7 +361,7 @@ const EXTRACT = function () {
   // 레이아웃 추출은 반드시 deviceScaleFactor 1 에서 한다.
   // 2 로 두면 크로미움이 베이스라인을 다른 격자에 맞춰 좌표가 틀어진다.
   const page = await browser.newPage({
-    viewport: { width: 794, height: 1123 },
+    viewport: { width: vw, height: vh },
     deviceScaleFactor: 1
   });
   await page.goto('file://' + path.resolve(tmpHtml), { waitUntil: 'load' });
@@ -270,7 +376,7 @@ const EXTRACT = function () {
 
   // 대조용 PNG 는 따로 연 고해상 페이지에서 찍는다
   const shotPage = scale === 1 ? page : await browser.newPage({
-    viewport: { width: 794, height: 1123 }, deviceScaleFactor: scale
+    viewport: { width: vw, height: vh }, deviceScaleFactor: scale
   });
   if (shotPage !== page) {
     await shotPage.goto('file://' + path.resolve(tmpHtml), { waitUntil: 'load' });
@@ -280,6 +386,6 @@ const EXTRACT = function () {
   await browser.close();
 
   fs.writeFileSync(path.join(outDir, name + '.ir.json'), JSON.stringify(ir, null, 1));
-  console.log(`${name}: 박스 ${ir.boxes.length} · 텍스트줄 ${ir.runs.length} · 색 ${ir.colors.length}` +
+  console.log(`${name}: ${vw}×${vh} · 박스 ${ir.boxes.length} · 그림 ${ir.images.length} · 텍스트줄 ${ir.runs.length} · 색 ${ir.colors.length}` +
               (ir.warnings.length ? ` · 경고 ${ir.warnings.length}` : ''));
 })().catch((e) => { console.error(e); process.exit(1); });
