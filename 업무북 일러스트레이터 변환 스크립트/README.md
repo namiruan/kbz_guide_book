@@ -46,12 +46,14 @@
 ## 맥에 받기
 
 ```bash
-git clone --depth 1 --branch claude/sharp-goldberg-kg0e0z https://github.com/namiruan/kbz_guide_book.git kbz-tmp && mv kbz-tmp/illustrator . && rm -rf kbz-tmp
+git clone --depth 1 --branch claude/sharp-goldberg-kg0e0z https://github.com/namiruan/kbz_guide_book.git kbz-tmp && mv kbz-tmp/"업무북 일러스트레이터 변환 스크립트" . && rm -rf kbz-tmp
 ```
 
-`illustrator/` 폴더가 생긴다. 안에 판형 템플릿과 변환된 `out/booklet.jsx` 가 함께 들어 있다.
-변환본이 갱신되면 `cd illustrator && git -C .. pull` 대신, 다시 위 명령으로 받거나
-레포를 통째로 클론해 두고 `git pull` 한다.
+`업무북 일러스트레이터 변환 스크립트/` 폴더가 생긴다.
+안에 판형 템플릿과 변환된 `out/booklet.jsx` 가 함께 들어 있다.
+
+변환본이 갱신될 때마다 다시 받으려면 레포를 통째로 클론해 두고 `git pull` 하는 편이 낫다.
+폴더 이름에 공백이 있으니 터미널에서는 **따옴표로 감싸거나** 탭 자동완성을 쓴다.
 
 **Illustrator 실행만 할 거면 node·python 은 필요 없다.** `.jsx` 두 개와 Pretendard 만 있으면 된다.
 아래 ①~④ 는 변환까지 맥에서 직접 돌릴 때만 해당한다 (node + playwright, python3 + Pillow 필요).
