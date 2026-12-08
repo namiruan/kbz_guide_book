@@ -60,7 +60,7 @@ python3 scripts/pdf_booklet.py info <PDF>
   새 섹션은 `x = 0`, 마지막 섹션 아래 240 간격에 둔다.
   섹션 안에 표지 컴포넌트 400×558
   + `썸네일 · 1440×850`(면 `surface/mockup-stage` `#E1EDF3`, 인스턴스 500×697 @ 470,76)
-  + 펼침면 슬라이드 프레임 1065×750 × 3 + `안내 이미지 · 1440×820` + 각 라벨을 넣는다.
+  + 펼침면 슬라이드 프레임 1065×750 × 3 + `안내 이미지 · 1519×676` + 각 라벨을 넣는다.
   **Figma 가 내는 것은 이미지뿐이다 — 카피 블록은 만들지 않는다**
   배치 좌표는 `references/figma-cover.md` 의 「책자 페이지 구성」 참조
 - 인스턴스를 목표 프레임에 넣을 때는 `resize` 가 아니라 **`rescale`** 로 축소한다. `resize` 는 글자가 안 줄어든다
@@ -105,7 +105,7 @@ python3 scripts/pdf_booklet.py spread <PDF> --pairs 2-3 6-7 10-11 --out <OUT_DIR
 - **글은 `landing/<책자>.html` 한 곳에만 둔다.** 카피를 Figma 에 넣지 않는다 — 두 군데 두면 최신본을 매번 확인해야 한다
 - HTML 스타일은 운영 중인 `kbz.co.kr/resources/css/workbook.css` 를 받아 그대로 옮긴다. 값을 짐작하지 않는다
 - **랜딩 이미지 3종은 Figma 에서 내려받아 넣는다** — 커버(`썸네일 · 1440×850`),
-  안내(`안내 이미지 · 1440×820`), 미리보기 3장. `download_assets` → `landing/images/`
+  안내(`안내 이미지 · 1519×676`), 미리보기 3장. `download_assets` → `landing/images/`
 - **커버는 세로형 PDF 쪽이 아니라 가로형 썸네일이다.** `.wb-cover img` 가 모바일 100% · PC 80% 라
   세로 이미지를 넣으면 화면을 혼자 다 먹는다. 운영 1호도 1440×1050 가로형을 쓴다
 
