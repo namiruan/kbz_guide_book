@@ -12,13 +12,14 @@
 | 파일명 | KBZ · 가이드북 표지 & 썸네일 |
 | 마스터 페이지 | `컴포넌트 · 마스터` (파일의 첫 페이지) |
 | 마스터 | 컴포넌트 `KBZ / Mockup · 책자 커버 (가이드북 · 중철)` — 페이지 직속 |
-| 책자 페이지 | 책자마다 새로 만든다. 이름은 `가이드북 <연도>` (예: `가이드북 2027`) |
+| 산출물 페이지 | `가이드북 랜딩페이지 소스 모음` — **책자마다 새 페이지를 만들지 않는다.** 모든 책자가 이 페이지 하나에 섹션으로 쌓인다 |
 
 **노드 ID로 찾지 말고 이름으로 찾는다.** ID는 재생성 시 바뀐다.
 
 마스터는 첫 페이지에 있고 `use_figma` 는 매 호출마다 첫 페이지에서 시작하므로,
 마스터 조회는 페이지 전환 없이 `figma.currentPage.findAllWithCriteria` 로 바로 된다.
-책자 페이지를 만들 때만 `figma.createPage()` + `await figma.setCurrentPageAsync(page)` 를 쓴다.
+그 뒤 `가이드북 랜딩페이지 소스 모음` 페이지를 **이름으로 찾아** `await figma.setCurrentPageAsync(page)`
+로 옮겨 작업한다. 페이지 전환은 한 호출에 한 번만 한다.
 
 ### 책자 페이지 구성 — 섹션 하나에 모은다
 
@@ -32,13 +33,18 @@
 | 순번 | 이 파일에 쌓인 책자 섹션 순서대로 `01`, `02`, `03`… 2자리 0채움. VOL 시리즈 번호와는 무관 |
 | 표지제목 | 컴포넌트의 `Title` 프로퍼티 기본값. **줄바꿈은 공백으로 바꾼다** (`건설업\n노무관리 가이드북` → `건설업 노무관리 가이드북`) |
 
-순번은 새 섹션을 만들기 전에 기존 섹션 수를 세어 정한다.
+순번과 세로 위치는 새 섹션을 만들기 전에 **기존 섹션에서 계산**한다.
+섹션은 `x = 0` 에 두고 위에서 아래로 240 간격으로 쌓는다.
 
 ```js
 const sections = page.children.filter(c => c.type === 'SECTION');
 const seq = String(sections.length + 1).padStart(2, '0');
 const title = CONTENT.title.replace(/\s*\n\s*/g, ' ').trim();
 sec.name = `[${seq}] ${title}`;
+sec.x = 0;
+sec.y = sections.length
+  ? Math.max(...sections.map(s => s.y + s.height)) + 240
+  : 0;
 ```
 
 | 항목 | 규격 |
