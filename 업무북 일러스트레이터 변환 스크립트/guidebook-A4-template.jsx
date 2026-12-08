@@ -25,6 +25,8 @@ var GB = (function () {
     headRuleTop: 25.4
   };
 
+  /* 아래는 기본값일 뿐이다. 생성본이 begin({swatches:...}) 로 palette.json 의
+     전체 목록을 넘겨주면 그쪽으로 갈아끼운다. 이름이 한 곳에서만 나오게 하려고. */
   var SWATCHES = [
     ["\uC81C\uBAA9 K100",        0,   0,  0,  100],
     ["\uBCF8\uBB38 K85",         0,   0,  0,  85],
@@ -36,8 +38,8 @@ var GB = (function () {
     ["\uAC15\uC870 \uBE68\uAC15", 12,  90, 100, 0],
     ["\uD45C \uBC14\uD0D5",      10,  7,  5,  0],
     ["\uD45C \uBA38\uB9AC",      25,  16, 12, 0],
-    ["\uC607\uC740 \uBE14\uB8E8", 11,  5,  3,  0],
-    ["\uC607\uC740 \uB808\uB4DC", 1,   10, 10, 0],
+    ["\uC605\uC740 \uBE14\uB8E8", 11,  5,  3,  0],
+    ["\uC605\uC740 \uB808\uB4DC", 1,   10, 10, 0],
     ["\uB178\uB791",             10,  15, 86, 0],
     ["\uC8FC\uD669",             20,  70, 100, 0],
     ["\uCD08\uB85D",             100, 50, 87, 0],
@@ -83,7 +85,11 @@ var GB = (function () {
 
   function color(name) {
     try { return doc.swatches.getByName(name).color; }
-    catch (e) { warn("\uACAC\uBCF8 \uC5C6\uC74C: " + name); return cmyk(0, 0, 0, 100); }
+    catch (e) {
+      /* 먹으로 때우면 틀린 결과가 그럴듯해 보인다. 형광 마젠타로 눈에 띄게 둔다. */
+      warn("\uACAC\uBCF8 \uC5C6\uC74C \u2192 \uB9C8\uC820\uD0C0\uB85C \uD45C\uC2DC\uD588\uC2B5\uB2C8\uB2E4. \uACE0\uCE58\uAE30 \uC804\uC5D0\uB294 \uC778\uC1C4\uC5D0 \uB118\uAE30\uC9C0 \uB9C8\uC138\uC694: " + name + "");
+      return cmyk(0, 100, 0, 0);
+    }
   }
 
   function font(ps) {
@@ -114,15 +120,39 @@ var GB = (function () {
     opts = opts || {};
     var pages = opts.pages || 1;
     var cols = opts.cols || (pages > 6 ? 6 : pages);
+    doc = null;
+    /* 재단여백은 문서를 만들 때만 정할 수 있다.
+       PDFSaveOptions.bleedOffsetRect 는 값은 들어가도 저장 때 무시돼서,
+       그걸로 저장하면 PDF 의 BleedBox 가 TrimBox 와 같아진다(= 재단여백 0 선언). */
     try {
-      doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH),
-                              pages, DocumentArtboardLayout.GridByRow, mm(20), cols);
-    } catch (e) {
-      doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH));
-      warn("\uC544\uD2B8\uBCF4\uB4DC \uC77C\uAD04 \uC0DD\uC131 \uC2E4\uD328 \u2014 1\uBA74\uB9CC \uB9CC\uB4E4\uC5C8\uC2B5\uB2C8\uB2E4: " + e);
+      var pre = new DocumentPreset();
+      pre.colorMode = DocumentColorSpace.CMYK;
+      pre.units = RulerUnits.Millimeters;
+      pre.width = mm(SPEC.trimW);
+      pre.height = mm(SPEC.trimH);
+      pre.numArtboards = pages;
+      pre.artboardLayout = DocumentArtboardLayout.GridByRow;
+      pre.artboardSpacing = mm(20);
+      pre.artboardRowsOrCols = cols;
+      pre.documentBleedLink = true;
+      pre.documentBleedOffset = [mm(SPEC.bleed), mm(SPEC.bleed), mm(SPEC.bleed), mm(SPEC.bleed)];
+      doc = app.documents.addDocument("Print", pre);
+    } catch (e0) {
+      doc = null;
+    }
+    if (!doc) {
+      try {
+        doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH),
+                                pages, DocumentArtboardLayout.GridByRow, mm(20), cols);
+        warn("\uBB38\uC11C \uC7AC\uB2E8\uC5EC\uBC31\uC744 \uC9C0\uC815\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4 \u2014 PDF \uC758 BleedBox \uAC00 \uC7AC\uB2E8\uC120\uACFC \uAC19\uC544\uC9D1\uB2C8\uB2E4. \uC778\uC1C4\uC18C\uC5D0 \uC7AC\uB2E8\uC5EC\uBC31 3mm \uB97C \uB530\uB85C \uC54C\uB824\uC8FC\uC138\uC694.");
+      } catch (e) {
+        doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH));
+        warn("\uC544\uD2B8\uBCF4\uB4DC \uC77C\uAD04 \uC0DD\uC131 \uC2E4\uD328 \u2014 1\uBA74\uB9CC \uB9CC\uB4E4\uC5C8\uC2B5\uB2C8\uB2E4: " + e);
+      }
     }
     try { doc.rulerUnits = RulerUnits.Millimeters; } catch (e) {}
     try { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; } catch (e) {}
+    if (opts.swatches && opts.swatches.length) { SWATCHES = opts.swatches; }
     ensureSwatches();
     ensureParaStyles();
     try {
@@ -284,7 +314,9 @@ var GB = (function () {
       po.colorBars = false;
       po.pageInformation = false;
       po.offset = mm(3);
-      try { po.bleedLink = false; po.bleedOffsetRect = [mm(3), mm(3), mm(3), mm(3)]; } catch (e) {}
+      /* 재단여백은 여기서 지정해도 Illustrator 가 저장 때 무시한다.
+         begin() 에서 DocumentPreset.documentBleedOffset 으로 이미 잡아 뒀다. */
+      try { po.bleedLink = true; } catch (e) {}
       doc.saveAs(new File(pdfPath), po);
     }
   }

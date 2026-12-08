@@ -306,7 +306,14 @@ function draw(lay, items) {
   }
 }
 
-GB.begin({ pages: %(pages)d, cols: %(cols)d });
+/* 견본은 palette.json 에서 그대로 옮겨 적는다.
+ * 템플릿이 따로 들고 있던 목록과 어긋나면 없는 견본이 되고,
+ * 없는 견본은 마젠타로 떨어진다. 이름이 한 곳에서만 나오게 둔다. */
+var SWATCHES = [
+%(swatches)s
+];
+
+GB.begin({ pages: %(pages)d, cols: %(cols)d, swatches: SWATCHES });
 '''
 
 FOOTER = '''
@@ -360,8 +367,11 @@ def main():
     name = a.name or os.path.splitext(os.path.basename(a.out))[0]
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     cols = min(len(pages), 6)
+    sw_lines = ',\n'.join(
+        '  [%s,%d,%d,%d,%d]' % (esc(nm), sv['c'], sv['m'], sv['y'], sv['k'])
+        for nm, sv in pal.swatches.items())
     out = [HEADER % {'name': name, 'when': datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
-                     'pages': len(pages), 'cols': cols,
+                     'pages': len(pages), 'cols': cols, 'swatches': sw_lines,
                      'fit': 'true' if a.fit_width else 'false'}]
     for pg, items in blocks:
         out.append('\n/* ---- %d. %s ---- */' % (pg.no, pg.title))
@@ -403,6 +413,9 @@ def main():
                                              for h in approx))
 
 
+SPEC_TOP, SPEC_BOTTOM = 13.3, 13.0
+
+
 def write_report(path, name, blocks, rep, pal):
     L = ['# %s — 변환 보고' % name, '',
          '생성 %s' % datetime.datetime.now().strftime('%Y-%m-%d %H:%M'), '',
@@ -411,8 +424,9 @@ def write_report(path, name, blocks, rep, pal):
          '홀수 쪽은 오른쪽 면(제본 왼쪽), 짝수 쪽은 왼쪽 면(제본 오른쪽)이다.', '',
          '판정은 판면(글상자·면)의 좌우 여백으로 한다. 글자 실측은 참고값으로,',
          '가장 긴 줄이 제본쪽까지 닿지 않으면 기준보다 크게 나온다.', '',
-         '| 쪽 | 이름 | 객체 | 기준 여백 좌/우 | 판면 실측 좌/우 | 글자 실측 좌/우 | 판정 |',
-         '|---|---|---|---|---|---|---|']
+         '위아래 기준은 위 13.3 / 아래 13.0mm. 글자 기준으로 잰다.', '',
+         '| 쪽 | 이름 | 객체 | 기준 여백 좌/우 | 판면 실측 좌/우 | 글자 실측 좌/우 | 글자 위/아래 | 판정 |',
+         '|---|---|---|---|---|---|---|---|']
     for pg, items in blocks:
         odd = pg.no % 2 == 1
         inner, outer = 14.7, 16.4
@@ -424,6 +438,23 @@ def write_report(path, name, blocks, rep, pal):
         tl = min((it[1] for it in txt), default=0.0)
         tr = TRIM_W - max((it[1] + it[9] for it in txt), default=TRIM_W)
         tmeas = '%.1f / %.1f mm' % (tl, tr)
+        # 글자 위/아래. 쪽번호는 원래 아래 여백 안에 앉으므로 빼고 잰다.
+        # 베이스라인이 아니라 글자 윗선(대문자 높이)·아랫선(디센더)으로 어림한다.
+        body = [it for it in txt
+                if not (it[3].strip().isdigit() and len(it[3].strip()) <= 3
+                        and it[2] > TRIM_H - 15)]
+        folio = [it for it in txt if it not in body]
+        if folio:
+            rep.setdefault('folio', set()).add(
+                '%s쪽 — 아래에서 %.1fmm' % (folio[0][3], TRIM_H - folio[0][2]))
+        if body:
+            mm_of = lambda pt: pt * 25.4 / 72
+            tt = min(it[2] - 0.72 * mm_of(it[5]) for it in body)
+            tb = TRIM_H - max(it[2] + 0.21 * mm_of(it[5]) for it in body)
+            vmeas = '%.1f / %.1f mm' % (tt, tb)
+            vbad = (tb < SPEC_BOTTOM - 1.5) or (tt < SPEC_TOP - 1.5)
+        else:
+            vmeas, vbad = '—', False
         if box:
             bl = min(it[1] for it in box)
             br = TRIM_W - max(it[1] + it[3] for it in box)
@@ -433,8 +464,8 @@ def write_report(path, name, blocks, rep, pal):
             bmeas = '—'
         # 앞표지와 뒷표지는 제본쪽/바깥쪽 규칙을 따르지 않는다
         if pg.no == 1 or pg.no == len(blocks):
-            L.append('| %d | %s | %d | 표지 — 좌우 대칭 | %s | %s | 표지는 제본쪽/바깥쪽 규칙 적용 안 함 |'
-                     % (pg.no, pg.title, len(items), bmeas, tmeas))
+            L.append('| %d | %s | %d | 표지 — 좌우 대칭 | %s | %s | %s | 표지는 제본쪽/바깥쪽 규칙 적용 안 함 |'
+                     % (pg.no, pg.title, len(items), bmeas, tmeas, vmeas))
             continue
         if bl is None:
             ok = '—'
@@ -444,8 +475,13 @@ def write_report(path, name, blocks, rep, pal):
             ok = '좌우 뒤바뀜 — 면 방향 확인'
         else:
             ok = '기준과 다름'
-        L.append('| %d | %s | %d | %.1f / %.1f mm (%s) | %s | %s | %s |'
-                 % (pg.no, pg.title, len(items), left, right, side, bmeas, tmeas, ok))
+        if ok == '맞음' and vbad:
+            ok = '위아래 여백 침범'
+            rep.setdefault('margin_bleed', []).append(
+                '%d쪽 %s — 글자 위/아래 %s (기준 %.1f / %.1f)'
+                % (pg.no, pg.title, vmeas, SPEC_TOP, SPEC_BOTTOM))
+        L.append('| %d | %s | %d | %.1f / %.1f mm (%s) | %s | %s | %s | %s |'
+                 % (pg.no, pg.title, len(items), left, right, side, bmeas, tmeas, vmeas, ok))
     L += ['', '## 색 대응', '', '| 캔버스 HEX | CMYK 견본 | 정확도 | 쓰임 | 비고 |', '|---|---|---|---|---|']
     for h, v in sorted(rep.get('colors', {}).items(), key=lambda kv: -kv[1]['count']):
         s = pal.swatches.get(v['swatch'], {})
@@ -480,6 +516,13 @@ def write_report(path, name, blocks, rep, pal):
     L += ['', '## 글자 크기', '', '| pt | 폰트 | 줄 수 |', '|---|---|---|']
     for (pt, ps), n in sorted(rep.get('sizes', {}).items(), key=lambda kv: -kv[0][0]):
         L.append('| %s | %s | %d |' % (pt, ps, n))
+    if rep.get('folio'):
+        L += ['', '## 쪽번호', '', '기준은 아래에서 6.4mm. 쪽번호는 위 표의 위/아래 측정에서 뺐습니다.', '']
+        L += ['- %s' % s for s in sorted(rep['folio'])]
+    if rep.get('margin_bleed'):
+        L += ['', '## 위아래 여백을 넘은 면', '',
+              '기준은 위 %.1f / 아래 %.1fmm 입니다. 캔버스 쪽 레이아웃을 손봐야 합니다.' % (SPEC_TOP, SPEC_BOTTOM), '']
+        L += ['- %s' % s for s in rep['margin_bleed']]
     if rep.get('images'):
         L += ['', '## 그림', ''] + ['- %s' % s for s in rep['images']]
     if rep.get('missing_images'):

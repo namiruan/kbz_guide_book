@@ -18,7 +18,13 @@ if ! osascript -e 'tell application "System Events" to (name of processes) conta
 fi
 
 echo "실행: $JSX"
-osascript -e "tell application \"Adobe Illustrator\" to do javascript file \"$JSX\""
+echo "12면이라 몇 분 걸립니다. 창을 닫지 마세요."
+# AppleEvent 기본 응답 대기는 120초다. 12면은 그보다 오래 걸리므로 늘려 준다.
+osascript <<OSA
+with timeout of 1800 seconds
+  tell application "Adobe Illustrator" to do javascript file "$JSX"
+end timeout
+OSA
 rc=$?
 echo
 if [ $rc -eq 0 ]; then
