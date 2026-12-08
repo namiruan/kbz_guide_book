@@ -83,8 +83,14 @@ var GB = (function () {
     }
   }
 
+  var colorCache = {};
   function color(name) {
-    try { return doc.swatches.getByName(name).color; }
+    if (colorCache["s" + name]) return colorCache["s" + name];
+    try {
+      var c = doc.swatches.getByName(name).color;
+      colorCache["s" + name] = c;
+      return c;
+    }
     catch (e) {
       /* 먹으로 때우면 틀린 결과가 그럴듯해 보인다. 형광 마젠타로 눈에 띄게 둔다. */
       warn("\uACAC\uBCF8 \uC5C6\uC74C \u2192 \uB9C8\uC820\uD0C0\uB85C \uD45C\uC2DC\uD588\uC2B5\uB2C8\uB2E4. \uACE0\uCE58\uAE30 \uC804\uC5D0\uB294 \uC778\uC1C4\uC5D0 \uB118\uAE30\uC9C0 \uB9C8\uC138\uC694: " + name + "");
@@ -152,6 +158,7 @@ var GB = (function () {
     }
     try { doc.rulerUnits = RulerUnits.Millimeters; } catch (e) {}
     try { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; } catch (e) {}
+    colorCache = {};
     if (opts.swatches && opts.swatches.length) { SWATCHES = opts.swatches; }
     ensureSwatches();
     ensureParaStyles();
@@ -368,55 +375,79 @@ var GB = (function () {
     return out;
   }
 
+  /* 자리를 재서 맞춘다. 좌표계의 Y 부호를 모르는 채로도 수렴하게,
+     옮겨 보고 더 멀어지면 부호를 뒤집는다. 맞으면 한 번에 끝난다. */
+  function nudgeTo(g, wantL, wantT) {
+    var i, b, dx, dy, sign = 1, tol = mm(0.01);
+    for (i = 0; i < 4; i++) {
+      b = g.geometricBounds;
+      dx = wantL - b[0];
+      dy = wantT - b[1];
+      if (Math.abs(dx) < tol && Math.abs(dy) < tol) return true;
+      g.translate(dx, dy * sign);
+      b = g.geometricBounds;
+      if (Math.abs(wantT - b[1]) > Math.abs(dy)) sign = -sign;
+    }
+    b = g.geometricBounds;
+    return Math.abs(wantL - b[0]) < mm(0.3) && Math.abs(wantT - b[1]) < mm(0.3);
+  }
+
   /* SVG 는 placedItems 로 못 받는다. Illustrator 2026 에서 pi.file 에 SVG 를 주면
      Error 9080 이 나고, 그 뒤로는 같은 실행 안에서 문서 자체가 날아간다(Error 8702).
-     try/catch 로 못 막으므로 SVG 는 아예 다른 길로 간다 — 문서로 열어서 항목을
-     복제해 넣는다. 어차피 안의 색을 훑어 바꿔야 하니 이쪽이 더 맞기도 하다. */
+     try/catch 로 못 막으므로 SVG 는 아예 다른 길로 간다 — 문서로 열어서 복제해 넣는다.
+     복제 대상은 반드시 '레이어'여야 한다. 그룹에 복제하면 PARM 오류가 난다. */
   function placeVector(lay, x, y, w, h, path, remap) {
-    var g = lay.groupItems.add();
-    var src = null, ab = null, i;
+    var src = null, ab = null, g = null, offL = 0, offT = 0, i;
     var ui = null;
     try { ui = app.userInteractionLevel; app.userInteractionLevel = UserInteractionLevel.DONTDISPLAYALERTS; } catch (e0) {}
     try {
       src = app.open(new File(path));
       ab = src.artboards[0].artboardRect;          /* [왼, 위, 오른, 아래] */
       var items = topItems(src);
-      for (i = 0; i < items.length; i++) items[i].duplicate(g, ElementPlacement.PLACEATEND);
+      if (items.length) {
+        /* 원본 안에서 하나로 묶어 통째로 복제한다. 항목을 하나씩 넘기면 PARM 이 난다. */
+        app.activeDocument = src;
+        var sg = src.layers[0].groupItems.add();
+        for (i = items.length - 1; i >= 0; i--) items[i].move(sg, ElementPlacement.PLACEATBEGINNING);
+        var b0 = sg.geometricBounds;               /* 아트보드 안에서 내용이 앉은 자리 */
+        offL = b0[0] - ab[0];
+        offT = ab[1] - b0[1];
+        g = sg.duplicate(lay, ElementPlacement.PLACEATEND);
+      }
     } catch (e) {
-      warn("SVG 를 열지 못했습니다: " + path + " / " + e);
+      warn("SVG 를 가져오지 못했습니다: " + path + " / " + e);
     }
     try { if (src) src.close(SaveOptions.DONOTSAVECHANGES); } catch (e1) {}
     try { if (ui !== null) app.userInteractionLevel = ui; } catch (e1b) {}
     try { app.activeDocument = doc; } catch (e2) {}
     try { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; } catch (e3) {}
 
-    if (!ab || !g.pageItems.length) {
-      try { g.remove(); } catch (e4) {}
+    if (!g) {
       warn("SVG 에서 가져올 항목이 없습니다: " + path);
       return null;
     }
+    /* 그린 순서대로 쌓이도록 맨 앞으로 올린다. 복제는 레이어 맨 뒤로 들어간다. */
+    try { g.zOrder(ZOrderMethod.BRINGTOFRONT); } catch (e4) {}
 
     /* 캔버스에서는 SVG 가 제 viewBox 째로 상자에 맞춰 늘어난다. 그대로 맞춘다. */
     var sw = ab[2] - ab[0], sh = ab[1] - ab[3];
     var sx = mm(w) / sw, sy = mm(h) / sh;
-    var b0 = g.geometricBounds;                     /* 옮기기 전 내용 자리 */
-    var wantL = X(x) + (b0[0] - ab[0]) * sx;
-    var wantT = Y(y) - (ab[1] - b0[1]) * sy;
     try {
-      g.translate(-ab[0], -ab[1]);                  /* 아트보드 왼쪽 위를 원점으로 */
       g.resize(sx * 100, sy * 100, true, true, true, true,
-               Math.max(sx, sy) * 100, Transformation.DOCUMENTORIGIN);
-      g.translate(X(x), Y(y));
+               Math.max(sx, sy) * 100, Transformation.TOPLEFT);
     } catch (e5) {
-      warn("SVG 를 자리에 앚히지 못했습니다: " + path + " / " + e5);
-      return null;
+      warn("SVG 크기를 못 맞쾔습니다: " + path + " / " + e5);
+      return g;
     }
-    /* 자리가 맞는지 스스로 잰다. 좌표계가 뒤집히면 여기서 걸린다. */
-    var b1 = g.geometricBounds;
-    if (Math.abs(b1[0] - wantL) > mm(0.3) || Math.abs(b1[1] - wantT) > mm(0.3)) {
+    /* 목표는 캔버스에서 잰 절대 좌표다. 옮기기 전 자리에서 끌어오지 않는다 —
+       그러면 엉뚱한 데 가 있어도 스스로는 맞다고 한다. */
+    var wantL = X(x) + offL * sx;
+    var wantT = Y(y) - offT * sy;
+    if (!nudgeTo(g, wantL, wantT)) {
+      var b = g.geometricBounds;
       warn("SVG 자리가 어긋났습니다(" + path + "): 기대 " +
            Math.round(wantL * 100) / 100 + "," + Math.round(wantT * 100) / 100 + " 실제 " +
-           Math.round(b1[0] * 100) / 100 + "," + Math.round(b1[1] * 100) / 100);
+           Math.round(b[0] * 100) / 100 + "," + Math.round(b[1] * 100) / 100);
     }
     if (remap && remap.length) {
       try { remapIn(g, remap); }

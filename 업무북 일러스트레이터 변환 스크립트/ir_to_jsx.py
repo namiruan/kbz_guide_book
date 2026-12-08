@@ -200,27 +200,24 @@ def build_items(page: Page, pal: Palette, rep: dict, assets_out: str):
             else:
                 t = v['thickness']
                 side = v['side']
-                solid = v['style'] in ('solid', 'double', 'groove', 'ridge', 'inset', 'outset')
-                if solid:
-                    if side == 'top':    bx, by, bw, bh = x, y, w, t
-                    elif side == 'bottom': bx, by, bw, bh = x, y + h - t, w, t
-                    elif side == 'left': bx, by, bw, bh = x, y, t, h
-                    else:                bx, by, bw, bh = x + w - t, y, t, h
-                    items.append(['R', num(page.mx(bx)), num(page.my(by)),
-                                  num(page.ml(bw)), num(page.ml(bh)),
-                                  swatch(v['color'], '괘선'), num(v.get('alpha', 1), 3),
-                                  v['color'].upper()])
+                # 실선이든 점선이든 띠 한가운데 선을 하나 긋는다.
+                # 가는 사각형으로 그려도 결과는 같지만, 선이어야 디자이너가 골라서
+                # 굵기를 한 번에 바꿀 수 있고 앵커포인트도 절반이다.
+                tm = page.ml(t)
+                if side == 'top':      p1, p2 = (x, y + t / 2), (x + w, y + t / 2)
+                elif side == 'bottom': p1, p2 = (x, y + h - t / 2), (x + w, y + h - t / 2)
+                elif side == 'left':   p1, p2 = (x + t / 2, y), (x + t / 2, y + h)
+                else:                  p1, p2 = (x + w - t / 2, y), (x + w - t / 2, y + h)
+                if v['style'] == 'dotted':
+                    dash, label = [0, tm * 2], '점선'
+                elif v['style'] == 'dashed':
+                    dash, label = [tm * 3, tm * 2], '점선'
                 else:
-                    tm = page.ml(t)
-                    if side == 'top':      p1, p2 = (x, y + t / 2), (x + w, y + t / 2)
-                    elif side == 'bottom': p1, p2 = (x, y + h - t / 2), (x + w, y + h - t / 2)
-                    elif side == 'left':   p1, p2 = (x + t / 2, y), (x + t / 2, y + h)
-                    else:                  p1, p2 = (x + w - t / 2, y), (x + w - t / 2, y + h)
-                    dash = [0, tm * 2] if v['style'] == 'dotted' else [tm * 3, tm * 2]
-                    items.append(['L', num(page.mx(p1[0])), num(page.my(p1[1])),
-                                  num(page.mx(p2[0])), num(page.my(p2[1])),
-                                  swatch(v['color'], '점선'), num(tm, 4),
-                                  [num(d, 4) for d in dash], v['color'].upper()])
+                    dash, label = [], '괘선'
+                items.append(['L', num(page.mx(p1[0])), num(page.my(p1[1])),
+                              num(page.mx(p2[0])), num(page.my(p2[1])),
+                              swatch(v['color'], label), num(tm, 4),
+                              [num(d, 4) for d in dash], v['color'].upper()])
         elif kind == 'img':
             path, cols = prepare_image(v['src'], v.get('crop'), assets_out, rep)
             if not path:
