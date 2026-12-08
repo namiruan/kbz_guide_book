@@ -20,23 +20,39 @@
 마스터 조회는 페이지 전환 없이 `figma.currentPage.findAllWithCriteria` 로 바로 된다.
 책자 페이지를 만들 때만 `figma.createPage()` + `await figma.setCurrentPageAsync(page)` 를 쓴다.
 
-### 책자 페이지에 넣는 것
+### 책자 페이지 구성 — 섹션 하나에 모은다
+
+산출물을 페이지에 흩어놓지 않는다. **책자마다 SECTION 하나**를 만들고 그 안에 전부 넣는다.
+섹션 이름은 페이지와 같은 `가이드북 <연도>`, 면은 `#FAFBFC`.
 
 | 항목 | 규격 |
 |------|------|
 | 표지 컴포넌트 | 400×558 — 마스터 복제본, 이름 `KBZ / Mockup · 책자 커버 — <책자명>` |
-| 랜딩 배치 프레임 | 1440×850, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
-| 펼침면 슬라이드 | 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
+| 썸네일 | 프레임 `썸네일 · 1440×850`, 면은 `surface/mockup-stage`, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
+| 펼침면 슬라이드 | `slide<n> · <쪽>` 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
 
-랜딩 배치 프레임은 kbz.co.kr 랜딩 화면과 같은 크기다. 배경 스크린샷은 UI 파일
+섹션 안 배치 (padding 80, 가로 간격 80):
+
+```
+가이드북 <연도>  (SECTION 3515×2090, fill #FAFBFC)
+├ 머리말 32 Bold + 부제 15 Regular            (80, 80) / (80, 128)
+├ 「표지 컴포넌트 400×558」 라벨 + 컴포넌트      (80, 210) / (80, 244)
+├ 「썸네일 …」 라벨 + 썸네일 프레임               (560, 210) / (560, 244)
+└ 「웹 슬라이드 펼침면 …」 라벨 + 캡션 + 슬라이드   (80, 1204) / 슬라이드 y = 1260
+   슬라이드 x = 80 · 1225 · 2370
+```
+
+썸네일 프레임은 kbz.co.kr 랜딩 화면과 같은 크기다. 랜딩 배경 스크린샷은 UI 파일
 (`QD2Av2gkDSmkL7Lxaxofgj` · `KBZ 화면 시안`)에만 있고 플러그인 API 로는 파일 간 복사가
-안 되므로, 이 프레임은 크기·좌표만 맞춘 빈 슬롯으로 둔다. 배경이 필요하면 사람이 붙여넣는다.
+안 되므로, 배경은 **`surface/mockup-stage` 단색**으로 둔다. 실제 랜딩 배경이 필요하면
+사람이 Figma 에서 붙여넣는다.
 
 ### 다른 파일에 만들어야 할 때
 
 이 표의 fileKey·페이지만 바꾼다. 마스터 컴포넌트와 `KBZ / Color` 토큰 7개
 (`surface/base` `text/inverse` `primitive/navy/ink` `primitive/rust/600`
-`surface/paper-blue` `surface/paper-peach` `text/paper-muted`)가 그 파일에 있어야 한다.
+`surface/paper-blue` `surface/paper-peach` `text/paper-muted`)와 `surface/mockup-stage`
+가 그 파일에 있어야 한다.
 없으면 아래 「쓰는 토큰」 표의 값으로 먼저 만든다. 원본 UI 파일의 라이브러리는
 **발행돼 있지 않아 `importComponentByKeyAsync` / `importVariableByKeyAsync` 가 실패한다** —
 파일 간 복사가 필요하면 노드를 직렬화해 재생성하거나, 사람이 Figma 에서 복사·붙여넣기 한다.
@@ -70,6 +86,7 @@ COMPONENT 400×558  (중철 제본 처리 + 그림자, radius 좌1/우3)
 | 설명·태그라인 | `text/paper-muted` |
 | 배지 테두리·로고 워드마크 | `primitive/navy/ink` |
 | 밴드 텍스트 | `text/inverse` |
+| 썸네일 배경(스테이지) | `surface/mockup-stage` `#E8EEF7` |
 
 ## 실행 코드
 
