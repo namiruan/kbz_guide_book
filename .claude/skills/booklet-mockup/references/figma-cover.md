@@ -1,0 +1,177 @@
+# Figma 표지 목업 레시피
+
+책자 PDF 표지 → Figma 중철 책자 커버 컴포넌트 + 인스턴스.
+
+## 대상 파일
+
+| 항목 | 값 |
+|------|-----|
+| fileKey | `QD2Av2gkDSmkL7Lxaxofgj` |
+| 페이지 | `KBZ 화면 시안` |
+| 컴포넌트 보관함 | 프레임 `KBZ · Components` |
+| 마스터 | 컴포넌트 `KBZ / Mockup · 책자 커버 (가이드북 · 중철)` |
+
+**노드 ID로 찾지 말고 이름으로 찾는다.** ID는 재생성 시 바뀐다.
+
+다른 Figma 파일에 만들려면 **이 표의 fileKey·페이지만 바꾸면 된다.** 마스터 컴포넌트와
+`surface/paper-*` `primitive/navy/*` `primitive/rust/600` `text/paper-muted` 토큰이
+그 파일에 있어야 한다. 없으면 아래 「쓰는 토큰」 표의 값으로 먼저 만든다.
+
+다른 표지 형식이 필요하면 같은 보관함의 `KBZ / Mockup · 책자 커버 (중철)`(제목만),
+`KBZ / Mockup · 책자 커버 (세로)`(양장본)를 쓴다.
+
+## 마스터 구조
+
+```
+COMPONENT 400×558  (중철 제본 처리 + 그림자, radius 좌1/우3)
+├ FRAME  표지 밴드        높이 230 (41%) · 네이비 그라디언트 · sheen 2개(ABSOLUTE)
+│  ├ FRAME kicker        TEXT "kicker" + spacer + TEXT "year"
+│  └ TEXT  title          36 Bold, 줄바꿈 유지
+├ FRAME  일정 요약        padding 26 / 상단 22 · ← 그리드를 여기서 갈아끼운다
+├ FRAME  spacer          FILL (세로)
+├ FRAME  footer          Badge 박스 + 로고 블록
+└ RECTANGLE × 7          ABSOLUTE — 접지·책배·스테이플 (z 최상단, 건드리지 않는다)
+```
+
+텍스트 프로퍼티 4개: `Kicker` `Year` `Title` `Badge` (이름 뒤 `#id` 는 런타임에 읽는다).
+**일정 카드는 프로퍼티가 아니다.** 내용이 다르면 그리드를 다시 만들어야 한다.
+
+## 쓰는 토큰
+
+| 용도 | 토큰 |
+|------|------|
+| 밴드 그라디언트 | `#1D57B2` → `#184CA0` → `#0F3576` (raw — 그라디언트 스톱은 변수 바인딩 불가) |
+| 카드 면 | `surface/paper-blue` `surface/paper-peach` |
+| 날짜 숫자 | `primitive/navy/ink` `primitive/rust/600` |
+| 설명·태그라인 | `text/paper-muted` |
+| 배지 테두리·로고 워드마크 | `primitive/navy/ink` |
+| 밴드 텍스트 | `text/inverse` |
+
+## 실행 코드
+
+`use_figma` 한 번에 돌린다. `CONTENT` 만 PDF에서 뽑은 값으로 채운다.
+
+```js
+// ── 1. 이 책자의 내용 ───────────────────────────────────
+const CONTENT = {
+  name:   '2027 노무관리 가이드북',          // 컴포넌트 이름에 붙는다
+  kicker: '연간 신고 기한부터 매달 반복 업무까지',
+  year:   '2027년판',
+  title:  '건설업\n노무관리 가이드북',
+  badge:  '4대보험 · 퇴직공제 담당자 필독서',
+  rows: [                                    // 비우면 그리드 없이 제목만 남는다
+    { label: '상반기', fillSlots: true, items: [
+      ['1/31', '중소기업 사업주 등급신고', 'blue'],
+      ['2/15', '건설공사 기성실적 신고', 'peach'],
+      ['3/31', '고용·산재보수총액 개산·확정보험료', 'peach'],
+      ['4/15', '실적신고 재무제표(법인) 정산 착오자 변경', 'blue'],
+      ['5/15', '자진신고 분할납부 2기', 'peach'],
+      ['5/31', '실적신고 재무제표(개인)', 'blue'] ] },
+    { label: '하반기', fillSlots: false, items: [   // 6칸 그리드에 좌측 정렬
+      ['7/1',   '국민연금 기준소득월액 상·하한 조정', 'blue'],
+      ['8/15',  '자진신고 분할납부 3기', 'blue'],
+      ['11/15', '자진신고 분할납부 4기', 'blue'],
+      ['12/31', '건강검진 마감', 'blue'] ] }
+  ]
+};
+const TARGET_FRAME = null;   // 넣을 프레임 노드 ID. null 이면 보관함 옆에 둔다
+const TARGET_W = 301;        // 그 프레임 안에서의 표시 폭
+
+// ── 2. 준비 ─────────────────────────────────────────────
+const cols = await figma.variables.getLocalVariableCollectionsAsync();
+const vars = await Promise.all(cols.flatMap(c => c.variableIds).map(id => figma.variables.getVariableByIdAsync(id)));
+const V = {}; for (const v of vars) if (v) V[v.name] = v;
+const P = s => ({ family: 'Pretendard', style: s });
+await Promise.all(['Regular','Medium','SemiBold','Bold'].map(w => figma.loadFontAsync(P(w))));
+const paint = n => figma.variables.setBoundVariableForPaint({ type:'SOLID', color:{ r:0,g:0,b:0 } }, 'color', V[n]);
+const fill = (n, c) => { n.fills = [paint(c)]; return n; };
+const AL = (d, p) => figma.createAutoLayout(d, p || {});
+const spacer = () => { const f = figma.createFrame(); f.fills = []; f.name = 'spacer'; f.resize(8,1); return f; };
+const TXT = (chars, size, weight, token, lh) => {
+  const t = figma.createText();
+  t.fontName = P(weight); t.characters = chars; t.fontSize = size;
+  t.lineHeight = { unit:'PERCENT', value: lh || 140 };
+  t.letterSpacing = { unit:'PERCENT', value: -1 };
+  t.fills = [paint(token)]; t.textAutoResize = 'WIDTH_AND_HEIGHT';
+  t.name = chars.split('\n')[0].slice(0,16); return t;
+};
+
+// ── 3. 마스터 복제 ──────────────────────────────────────
+const master = figma.currentPage
+  .findAllWithCriteria({ types: ['COMPONENT'] })
+  .find(c => c.name === 'KBZ / Mockup · 책자 커버 (가이드북 · 중철)');
+if (!master) return { error: '마스터 컴포넌트를 찾지 못했습니다' };
+
+const comp = master.clone();
+comp.name = 'KBZ / Mockup · 책자 커버 — ' + CONTENT.name;
+master.parent.appendChild(comp);
+comp.x = master.x; comp.y = master.y;   // 보관함이 오토레이아웃이면 무시된다
+
+// 텍스트 프로퍼티는 '기본값'을 고쳐야 반영된다 (characters 직접 수정 아님)
+const defs = comp.componentPropertyDefinitions;
+const propOf = base => Object.keys(defs).find(k => k.split('#')[0] === base);
+for (const [base, value] of [['Kicker', CONTENT.kicker], ['Year', CONTENT.year],
+                             ['Title', CONTENT.title],  ['Badge', CONTENT.badge]]) {
+  const key = propOf(base);
+  if (key) comp.editComponentProperty(key, { defaultValue: value });
+}
+
+// ── 4. 일정 그리드 교체 ─────────────────────────────────
+const body = comp.query('FRAME[name="일정 요약"]').first();
+for (const id of body.children.map(c => c.id)) {
+  const n = await figma.getNodeByIdAsync(id); if (n) n.remove();
+}
+const INNER = 400 - 26 * 2, GAP = 5, CARD_W = (INNER - GAP * 5) / 6;  // 6칸 고정 그리드
+for (const row of CONTENT.rows) {
+  body.appendChild(TXT(row.label, 11, 'Bold', 'primitive/navy/ink', 130));
+  const r = AL('HORIZONTAL', { name: row.label });
+  r.itemSpacing = GAP; r.fills = []; r.counterAxisAlignItems = 'MIN';
+  body.appendChild(r); r.layoutSizingHorizontal = 'FILL';
+  const made = [];
+  for (const [d, desc, tone] of row.items) {
+    const c = AL('VERTICAL', { name: 'card ' + d });
+    c.paddingTop = 7; c.paddingBottom = 7; c.paddingLeft = 6; c.paddingRight = 5;
+    c.itemSpacing = 4; c.cornerRadius = 3;
+    fill(c, tone === 'peach' ? 'surface/paper-peach' : 'surface/paper-blue');
+    c.appendChild(TXT(d, 12, 'Bold', tone === 'peach' ? 'primitive/rust/600' : 'primitive/navy/ink', 110));
+    const ds = TXT(desc, 6.5, 'Regular', 'text/paper-muted', 142);
+    c.appendChild(ds);
+    r.appendChild(c);
+    if (row.fillSlots) c.layoutSizingHorizontal = 'FILL';
+    else { c.resize(CARD_W, c.height); c.layoutSizingHorizontal = 'FIXED'; }
+    ds.textAutoResize = 'HEIGHT'; ds.layoutSizingHorizontal = 'FILL';
+    made.push(c);
+  }
+  if (!row.fillSlots) { const s = spacer(); r.appendChild(s); s.layoutSizingHorizontal = 'FILL'; }
+  const maxH = Math.max(...made.map(f => f.height));          // 카드 높이 통일
+  r.resize(r.width, maxH); r.counterAxisSizingMode = 'FIXED';
+  for (const f of made) f.layoutSizingVertical = 'FILL';
+  const g = spacer(); g.resize(8, 7); body.appendChild(g); g.layoutSizingHorizontal = 'FILL';
+}
+
+// ── 5. 인스턴스 배치 ────────────────────────────────────
+let placed = null;
+const target = TARGET_FRAME ? await figma.getNodeByIdAsync(TARGET_FRAME) : null;
+if (target) {
+  const inst = comp.createInstance();
+  inst.name = CONTENT.name + ' 표지';
+  target.appendChild(inst);
+  inst.rescale(TARGET_W / comp.width);        // resize 가 아니라 rescale — 글자까지 줄인다
+  inst.x = Math.round((target.width  - inst.width)  / 2);
+  inst.y = Math.round((target.height - inst.height) / 2);
+  placed = { id: inst.id, w: Math.round(inst.width), h: Math.round(inst.height) };
+}
+
+await comp.screenshot({ scale: 2 });
+return { createdNodeIds: [comp.id], componentId: comp.id, placed };
+```
+
+## 걸렸던 것
+
+| 증상 | 원인 | 해결 |
+|------|------|------|
+| 인스턴스 축소 시 글자가 안 줄어듦 | `resize()` 는 오토레이아웃만 다시 흐르게 한다 | `rescale(비율)` |
+| 컴포넌트 텍스트 수정이 안 먹음 | 프로퍼티에 바인딩된 노드 | `editComponentProperty(key, { defaultValue })` |
+| `counterAxisAlignItems = 'STRETCH'` 거부 | 유효값은 MIN/MAX/CENTER/BASELINE | `'MIN'` + 자식 `layoutSizingVertical='FILL'` |
+| INSTANCE_SWAP 기본값 거부 | 미발행 로컬 컴포넌트는 `.key` 가 비어 있을 수 있다 | 노드 **ID** 를 기본값으로 넣는다 |
+| 높이가 고정돼 내용이 잘림 | `resize()` 는 세로도 FIXED 로 잠근다 | 뒤에 `primaryAxisSizingMode='AUTO'` 복구 |
