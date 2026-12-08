@@ -53,6 +53,7 @@ sec.y = sections.length
 | 표지 컴포넌트 | 400×558 — 마스터 복제본, 이름 `KBZ / Mockup · 책자 커버 — <책자명>` |
 | 썸네일 | 프레임 `썸네일 · 1440×850`, 면은 `surface/mockup-stage`, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
 | 펼침면 슬라이드 | `slide<n> · <쪽>` 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
+| 랜딩 카피 | `랜딩 카피 · 섹션 A/B` 흰 카드 2장 (폭 640, 간격 40). 소제목·본문·체크리스트·alt 를 그대로 담는다. 섹션 C 는 만들지 않는다 |
 
 섹션 안 배치 (padding 80, 가로 간격 80):
 
@@ -81,6 +82,17 @@ sec.y = sections.length
 
 `figma.setFileThumbnailNodeAsync` 는 타이핑에는 있지만 **MCP 환경에서 `not a supported API`
 로 거부된다.** 자동 지정은 시도하지 않는다 — 실패하면 그 호출 이전 변경까지 전부 롤백된다.
+
+### 랜딩 카피는 Figma 로 낸다
+
+카피 산출물을 md 파일로만 내지 않는다. 섹션 블록과 미리보기를 같은 섹션 안에 만든다.
+
+**섹션별 카피 블록** — 섹션 A·B 두 장. 흰 배경 카드, 테두리 `#E3E6EA`, radius 8, padding 28.
+소제목은 `primitive/navy/ink`, 구간 라벨(`도입` `체크리스트` `손실`)은 `primitive/rust/600` 13 Bold,
+본문 13 Regular. 체크리스트 항목은 `· ` 를 붙인다.
+
+**랜딩 미리보기는 Figma 에 만들지 않는다.** 저장소의 `landing/<책자>.html` 로 낸다.
+사양은 `references/landing-copy.md` 의 「미리보기는 HTML 로」 참조.
 
 ### 다른 파일에 만들어야 할 때
 

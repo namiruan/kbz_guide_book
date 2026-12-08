@@ -12,7 +12,7 @@ description: 완성된 가이드북 PDF를 받아 Figma 표지 목업과 웹 슬
 |--------|---------|------|
 | Figma 표지 목업 (중철 책자) | 디자인 파일, 랜딩 썸네일 | `use_figma` + `references/figma-cover.md` |
 | 2면 펼침면 슬라이드 PNG | kbz.co.kr/guide_book 캐러셀 | `scripts/pdf_booklet.py` |
-| 랜딩 설득 카피 | kbz.co.kr/guide_book/\<n\> 본문 | `references/landing-copy.md` |
+| 랜딩 설득 카피 | kbz.co.kr/guide_book/\<n\> 본문 | `references/landing-copy.md` → Figma 카피 블록 + `landing/<책자>.html` |
 
 입력이 PDF 하나뿐이면 **셋 다** 만든다. 일부만 요청하면 그쪽만 만든다.
 
@@ -99,6 +99,10 @@ python3 scripts/pdf_booklet.py spread <PDF> --pairs 2-3 6-7 10-11 --out <OUT_DIR
 - 공포가 주, 효용이 보조. 섹션 A 는 공포, 섹션 B 는 효용으로 역할을 나눈다
 - 손실 문장은 **전부 책자 쪽수를 댈 수 있어야 한다.** 지어내거나 과장하지 않는다
 - 미리보기는 3절에서 고른 펼침면과 **같은 쪽**을 쓴다
+- 산출물은 두 갈래다. **카피 원문은 Figma 섹션 블록**(섹션 A·B), **미리보기는 저장소의
+  `landing/<책자>.html`**. 미리보기를 Figma 에 만들지 않는다
+- HTML 스타일은 운영 중인 `kbz.co.kr/resources/css/workbook.css` 를 받아 그대로 옮긴다. 값을 짐작하지 않는다
+- Figma 블록의 문구가 최신이면 그쪽을 HTML 로 가져온다
 
 ## 5. 산출물 전달
 
