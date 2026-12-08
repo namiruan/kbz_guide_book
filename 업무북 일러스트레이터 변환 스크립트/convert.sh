@@ -55,10 +55,38 @@ for i in $(seq 1 "$N"); do
 done
 node verify.js "$SRC" "$DEST" || true
 
+# 한눈에 보는 12면 미리보기 — 눈으로 넘겨보기용
+python3 -I - "$SRC" "$DEST" "$NAME" <<'PYEOF' || echo "  (미리보기는 못 만들었습니다 — Pillow 가 없어도 변환은 끝난 것입니다)"
+import json, sys, os
+from PIL import Image, ImageDraw
+src, dest, name = sys.argv[1], sys.argv[2], sys.argv[3]
+c = json.load(open(os.path.join(src, 'canvas.json')))
+order = c['order']
+TH, pad, lab = 330, 14, 22
+first = Image.open(os.path.join(dest, 'ir', 'v1.png'))
+tw = TH * first.width // first.height
+cols = 4 if len(order) > 6 else len(order)
+rows = (len(order) + cols - 1) // cols
+sheet = Image.new('RGB', (cols*tw + pad*(cols+1), rows*(TH+lab) + pad*(rows+1)), '#F2F2F2')
+d = ImageDraw.Draw(sheet)
+for i, f in enumerate(order):
+    p = os.path.join(dest, 'ir', 'v%d.png' % (i+1))
+    if not os.path.exists(p):
+        continue
+    im = Image.open(p).convert('RGB').resize((tw, TH), Image.LANCZOS)
+    x = pad + (i % cols) * (tw + pad)
+    y = pad + (i // cols) * (TH + lab + pad)
+    d.rectangle([x-1, y-1, x+tw, y+TH], outline='#BBBBBB')
+    sheet.paste(im, (x, y))
+    d.text((x+2, y+TH+5), c['boards'][f]['title'], fill='#333333')
+sheet.save(os.path.join(dest, name + ' 미리보기.png'))
+PYEOF
+
 echo
 echo "끝. 결과물은 책자마다 제 폴더에 들어갑니다."
 echo "  $DEST/$NAME.jsx        ← Illustrator 가 읽는 것"
 echo "  $DEST/$NAME.jsx.report.md  ← 변환 보고서. 넘기기 전에 읽으세요"
+echo "  $DEST/$NAME 미리보기.png      ← 면 전체를 한 장에"
 echo "  돌리고 나면 같은 자리에 $NAME.ai 와 $NAME.pdf 가 생깁니다."
 echo
 echo "맥에서 돌리려면 '일러스트레이터에서 실행.command' 를 두 번 누르세요."
