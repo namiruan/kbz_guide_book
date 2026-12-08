@@ -13,6 +13,18 @@
                    verify.js  ──────────→  Illustrator 없이 자리 대조
 ```
 
+## 맥에 받기
+
+**레포를 통째로** 받아야 한다. 이 폴더만 꺼내 두면 `.git` 이 따라오지 않아서,
+다음에 `git pull` 이 안 된다.
+
+```bash
+git clone -b claude/sharp-goldberg-kg0e0z <레포주소> kbz_guide_book
+```
+
+받은 뒤 `kbz_guide_book/업무북 일러스트레이터 변환 스크립트/` 안에서 돌린다.
+고친 것을 받을 때는 그 폴더에서 `git pull` 이면 된다.
+
 ## 한 번에 돌리기
 
 ```bash
@@ -97,6 +109,12 @@ canvas/
 - `background-image` 에 `cover` 가 걸려 있으면 **보이는 부분만 미리 잘라서** 넣는다.
   Illustrator 안에서 클리핑 마스크를 만들지 않으려고 그렇게 한다.
 - 두 끝 색이 같은 `linear-gradient` 는 덮어씌운 단색으로 보고 사각형으로 깐다.
+- **SVG 는 배치하지 않고 문서로 열어 항목을 복제해 넣는다.** Illustrator 2026 은
+  `placedItems` 에 SVG 를 주면 `Error 9080` 을 내고, 그 뒤로는 같은 실행 안에서
+  문서 자체가 사라진다(`Error 8702`). try/catch 로 막히지 않아 — 이미 문서가
+  날아간 뒤라 — 뒤의 면이 통째로 없어진다. 그래서 SVG 는 아예 다른 길로 보낸다.
+  앉힌 뒤에는 자리를 스스로 재서 0.3mm 넘게 어긋나면 경고한다.
+- 래스터(JPG·PNG)는 그대로 배치해서 파일에 포함시킨다.
 
 ## 글자
 

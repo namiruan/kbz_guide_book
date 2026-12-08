@@ -355,12 +355,83 @@ var GB = (function () {
     if (item.filled)  item.fillColor   = lookupColor(item.fillColor, table)   || item.fillColor;
     if (item.stroked) item.strokeColor = lookupColor(item.strokeColor, table) || item.strokeColor;
   }
+  /* 한 레이어의 맨 위 항목만 — 그룹 안에 든 것은 뺀다 */
+  function topItems(d) {
+    var out = [], li, i, lay, it;
+    for (li = 0; li < d.layers.length; li++) {
+      lay = d.layers[li];
+      for (i = 0; i < lay.pageItems.length; i++) {
+        it = lay.pageItems[i];
+        if (it.parent.typename == "Layer") out[out.length] = it;
+      }
+    }
+    return out;
+  }
+
+  /* SVG 는 placedItems 로 못 받는다. Illustrator 2026 에서 pi.file 에 SVG 를 주면
+     Error 9080 이 나고, 그 뒤로는 같은 실행 안에서 문서 자체가 날아간다(Error 8702).
+     try/catch 로 못 막으므로 SVG 는 아예 다른 길로 간다 — 문서로 열어서 항목을
+     복제해 넣는다. 어차피 안의 색을 훑어 바꿔야 하니 이쪽이 더 맞기도 하다. */
+  function placeVector(lay, x, y, w, h, path, remap) {
+    var g = lay.groupItems.add();
+    var src = null, ab = null, i;
+    var ui = null;
+    try { ui = app.userInteractionLevel; app.userInteractionLevel = UserInteractionLevel.DONTDISPLAYALERTS; } catch (e0) {}
+    try {
+      src = app.open(new File(path));
+      ab = src.artboards[0].artboardRect;          /* [왼, 위, 오른, 아래] */
+      var items = topItems(src);
+      for (i = 0; i < items.length; i++) items[i].duplicate(g, ElementPlacement.PLACEATEND);
+    } catch (e) {
+      warn("SVG 를 열지 못했습니다: " + path + " / " + e);
+    }
+    try { if (src) src.close(SaveOptions.DONOTSAVECHANGES); } catch (e1) {}
+    try { if (ui !== null) app.userInteractionLevel = ui; } catch (e1b) {}
+    try { app.activeDocument = doc; } catch (e2) {}
+    try { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; } catch (e3) {}
+
+    if (!ab || !g.pageItems.length) {
+      try { g.remove(); } catch (e4) {}
+      warn("SVG 에서 가져올 항목이 없습니다: " + path);
+      return null;
+    }
+
+    /* 캔버스에서는 SVG 가 제 viewBox 째로 상자에 맞춰 늘어난다. 그대로 맞춘다. */
+    var sw = ab[2] - ab[0], sh = ab[1] - ab[3];
+    var sx = mm(w) / sw, sy = mm(h) / sh;
+    var b0 = g.geometricBounds;                     /* 옮기기 전 내용 자리 */
+    var wantL = X(x) + (b0[0] - ab[0]) * sx;
+    var wantT = Y(y) - (ab[1] - b0[1]) * sy;
+    try {
+      g.translate(-ab[0], -ab[1]);                  /* 아트보드 왼쪽 위를 원점으로 */
+      g.resize(sx * 100, sy * 100, true, true, true, true,
+               Math.max(sx, sy) * 100, Transformation.DOCUMENTORIGIN);
+      g.translate(X(x), Y(y));
+    } catch (e5) {
+      warn("SVG 를 자리에 앚히지 못했습니다: " + path + " / " + e5);
+      return null;
+    }
+    /* 자리가 맞는지 스스로 잰다. 좌표계가 뒤집히면 여기서 걸린다. */
+    var b1 = g.geometricBounds;
+    if (Math.abs(b1[0] - wantL) > mm(0.3) || Math.abs(b1[1] - wantT) > mm(0.3)) {
+      warn("SVG 자리가 어긋났습니다(" + path + "): 기대 " +
+           Math.round(wantL * 100) / 100 + "," + Math.round(wantT * 100) / 100 + " 실제 " +
+           Math.round(b1[0] * 100) / 100 + "," + Math.round(b1[1] * 100) / 100);
+    }
+    if (remap && remap.length) {
+      try { remapIn(g, remap); }
+      catch (e6) { warn("그림 속 색을 바꾸지 못했습니다: " + path); }
+    }
+    return g;
+  }
+
   /* 그림 한 장을 x,y(왼쪽 위, mm) 자리에 w*h(mm) 크기로 앉힌다.
      remap 이 있으면 벡터 그림 안의 RGB 색을 CMYK 견본으로 바꿔 끼운다.
      사진 같은 래스터는 RGB 그대로 둔다(인쇄소 확인 사항). */
   function place(lay, x, y, w, h, path, remap) {
     var f = new File(path);
     if (!f.exists) { warn("\uADF8\uB9BC \uD30C\uC77C\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: " + path); return null; }
+    if (/\.svgz?$/i.test(path)) return placeVector(lay, x, y, w, h, path, remap);
     var pi = lay.placedItems.add();
     pi.file = f;
     pi.width = mm(w);
@@ -379,6 +450,7 @@ var GB = (function () {
     SPEC: SPEC, mm: mm, begin: begin, page: page, layer: layer,
     rect: rect, line: line, text: text, guides: guides, marginsFor: marginsFor,
     color: color, font: font, save: save, X: X, Y: Y, place: place,
+    placeVector: placeVector,
     warnings: getWarnings, warn: warn,
     doc: function () { return doc; }
   };
