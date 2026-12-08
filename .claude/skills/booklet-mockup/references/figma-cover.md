@@ -54,7 +54,6 @@ sec.y = sections.length
 | 썸네일 | 프레임 `썸네일 · 1440×850`, 면은 `surface/mockup-stage`, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
 | 펼침면 슬라이드 | `slide<n> · <쪽>` 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
 | 랜딩 카피 | `랜딩 카피 · 섹션 A/B` 흰 카드 2장 (폭 640, 간격 40). 소제목·본문·체크리스트·alt 를 그대로 담는다. 섹션 C 는 만들지 않는다 |
-| 랜딩 미리보기 | `랜딩 미리보기 · 1440` 프레임 하나. **페이지의 `flowStartingPoints` 로 등록해 프로토타입으로 연다** |
 
 섹션 안 배치 (padding 80, 가로 간격 80):
 
@@ -92,42 +91,8 @@ sec.y = sections.length
 소제목은 `primitive/navy/ink`, 구간 라벨(`도입` `체크리스트` `손실`)은 `primitive/rust/600` 13 Bold,
 본문 13 Regular. 체크리스트 항목은 `· ` 를 붙인다.
 
-**랜딩 미리보기** — 실제 페이지를 그대로 재현한다. **값을 짐작하지 않는다.**
-기준은 운영 중인 스타일시트다.
-
-```bash
-curl -s https://www.kbz.co.kr/resources/css/workbook.css
-```
-
-이 파일 머리에 `Figma 상세 페이지(/contents/d) 기준` 이라고 적혀 있다. 디자인 원본과 같은 값이다.
-아래는 PC(`min-width: 768px`) 값이고, 바뀌면 CSS 를 다시 받아 맞춘다.
-
-| 요소 | CSS | 사양 |
-|------|-----|------|
-| 프레임 | — | 폭 1440 흰 배경, 세로 오토레이아웃(HUG), 자식 가운데 정렬, 하단 padding 120 |
-| 본문 칼럼 | `.wb` | **폭 790 고정**, Pretendard, 기본 18px, 행간 1.8, 본문색 `#131416` |
-| 머리 영역 | `.wb-head` | padding `88px 30px 0`, 가운데 정렬 |
-| 카테고리 | `.wb-cat` | 26 Bold, `#0045AA`, 행간 1.3 |
-| 제목 | `.wb-h1` | 42 Bold, `#272B2F`, 행간 1.3, 자간 **-2.1px**, 위 여백 10 |
-| 본문 영역 | `.wb-body` | padding `72px 30px 0` |
-| 커버 | `.wb-cover` | 면 `#E1EDF3`, radius 10, 상하 padding 16, 이미지 폭 **80%** |
-| 섹션 간격 | `.wb-sec` | margin-top **80** |
-| 섹션 소제목 | `.wb-title` | 30 Bold, 행간 1.35, 자간 -1.5px, 아래 여백 20 |
-| 본문 단락 | `.wb-text` | 18 Regular, 아래 여백 14 |
-| 체크리스트 | `.wb-check` | 18 Regular, 항목 앞에 **✅**, 들여쓰기 32 |
-| 보조 이미지 | `.wb-info` | radius 8, 위 여백 28 |
-| 미리보기 슬라이더 | `.wb-slider` | **높이 360**, 면 `#F3F4F6`, radius 8, padding `28px 0 40px`, 간격 20 |
-| 슬라이드 배치 | `.wb-slide-track` | 가운데 1장 100% + 그림자 `0 10 25 rgba(0,0,0,.18)`, 양옆 **높이 70% · 투명도 0.4** |
-
-**신청 폼(섹션 C)은 만들지 않는다.** 사이트가 자체 렌더링하는 고정 영역이라 미리보기에서 제외한다.
-
-마지막에 프로토타입 시작점을 건다. 이게 있어야 재생 버튼으로 미리보기가 열린다.
-
-```js
-page.flowStartingPoints = [{ nodeId: preview.id, name: '업무북 랜딩 미리보기' }];
-```
-
-프로토타입 링크는 `https://www.figma.com/proto/<fileKey>/?node-id=<프레임 ID 의 : 를 - 로>&scaling=min-zoom` 이다.
+**랜딩 미리보기는 Figma 에 만들지 않는다.** 저장소의 `landing/<책자>.html` 로 낸다.
+사양은 `references/landing-copy.md` 의 「미리보기는 HTML 로」 참조.
 
 ### 다른 파일에 만들어야 할 때
 

@@ -149,7 +149,28 @@ grep -nE '—|–|(고|며|지만|면서|아서|어서),|을 통해|~에 대한?
 - 메인 헤드라인을 책자 제목으로 바꾸지 않는다. 언제나 `김반장 업무북`
 - 근거 없는 비교(`과태료 한 건이면 연 이용료를 넘습니다`)를 쓰지 않는다. `[NEED: …]` 로 남긴다
 
-## 산출물
+## 미리보기는 HTML 로
 
-**Figma 에 섹션별로 정리하고 미리보기 프로토타입까지 만든다.**
-`references/figma-cover.md` 의 「랜딩 카피」 항목을 따른다. md 파일로만 내지 않는다.
+**Figma 에 미리보기를 만들지 않는다.** 저장소에 `landing/<책자>.html` 로 넣는다.
+운영 사이트와 같은 마크업이라 그대로 넘길 수 있고, 변경 이력이 git 에 남는다.
+
+- 스타일은 운영 CSS 를 그대로 옮긴다. **값을 짐작하지 않는다**
+
+  ```bash
+  curl -s https://www.kbz.co.kr/resources/css/workbook.css
+  ```
+
+  이 파일 머리에 `Figma 상세 페이지(/contents/d) 기준` 이라고 적혀 있다. 디자인 원본과 같은 값이다
+- 클래스 이름(`.wb` `.wb-head` `.wb-cat` `.wb-h1` `.wb-body` `.wb-cover` `.wb-sec`
+  `.wb-title` `.wb-text` `.wb-check` `.wb-info` `.wb-slider`)을 바꾸지 않는다
+- 모바일 기본값 + `@media (min-width:768px)` PC 값을 둘 다 옮긴다
+- Pretendard 는 CDN 으로 불러 어디서나 같게 보이게 한다
+- **신청 폼(섹션 C)은 넣지 않는다.** 사이트가 자체 렌더링한다
+- 이미지는 `landing/images/` 를 가리키고 **커밋하지 않는다**(`.gitignore`).
+  없으면 `.slot` 자리표시가 뜨도록 `onerror` 를 건다
+- 다 만들면 Playwright 로 한 번 열어 콘솔 오류 0 을 확인한다
+
+## Figma 에 남기는 것
+
+`랜딩 카피 · 섹션 A` `랜딩 카피 · 섹션 B` 블록 두 장. 디자이너가 문구를 고치는 자리다.
+**Figma 쪽이 최신이면 그 문구를 HTML 로 가져온다** — 블록 안 텍스트를 읽어 그대로 옮긴다.
