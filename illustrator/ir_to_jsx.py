@@ -192,6 +192,10 @@ HEADER = r'''﻿/*
 var __here = null;
 try { if ($.fileName) __here = File($.fileName).parent; } catch (e) {}
 var __tpl = __here ? File(__here + "/guidebook-A4-template.jsx") : null;
+if (__tpl && !__tpl.exists && __here.parent) {
+  var __up = File(__here.parent + "/guidebook-A4-template.jsx");
+  if (__up.exists) { __tpl = __up; }
+}
 if (!__tpl || !__tpl.exists) {
   alert("guidebook-A4-template.jsx \uB97C \uCC3E\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.\n"
       + "\uC774 \uC2A4\uD06C\uB9BD\uD2B8\uC640 \uAC19\uC740 \uD3F4\uB354\uC5D0 \uB450\uC138\uC694.");

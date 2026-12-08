@@ -43,6 +43,19 @@
 794 × 1123px 는 210.04 × 297.18mm 로 A4 보다 아주 조금 크고,
 그 차이(사방 0.02~0.09mm)는 면 가운데 맞춤으로 흡수한다.
 
+## 맥에 받기
+
+```bash
+git clone --depth 1 --branch claude/sharp-goldberg-kg0e0z https://github.com/namiruan/kbz_guide_book.git kbz-tmp && mv kbz-tmp/illustrator . && rm -rf kbz-tmp
+```
+
+`illustrator/` 폴더가 생긴다. 안에 판형 템플릿과 변환된 `out/booklet.jsx` 가 함께 들어 있다.
+변환본이 갱신되면 `cd illustrator && git -C .. pull` 대신, 다시 위 명령으로 받거나
+레포를 통째로 클론해 두고 `git pull` 한다.
+
+**Illustrator 실행만 할 거면 node·python 은 필요 없다.** `.jsx` 두 개와 Pretendard 만 있으면 된다.
+아래 ①~④ 는 변환까지 맥에서 직접 돌릴 때만 해당한다 (node + playwright, python3 + Pillow 필요).
+
 ## 쓰는 법
 
 ### ① 캔버스 파일 받기
@@ -79,7 +92,8 @@ node items_to_svg.js out/items.json 1 palette.json > out/p1.svg
 
 ### ⑤ Illustrator 에서 실행
 
-`booklet.jsx` 와 `guidebook-A4-template.jsx` 를 **같은 폴더**에 두고,
+`booklet.jsx` 는 `guidebook-A4-template.jsx` 와 **같은 폴더** 또는 그 **바로 아래 폴더**(`out/`)에 둔다.
+저장되는 `.ai`·`.pdf` 는 `booklet.jsx` 옆에 생긴다.
 
 **Mac**
 
