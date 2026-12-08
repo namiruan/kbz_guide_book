@@ -1,0 +1,299 @@
+﻿/*
+ * guidebook-A4-template.jsx — 김반장 가이드북 A4 세로 판형 템플릿 (ExtendScript / Illustrator)
+ *
+ * 문서·견본 색상·단락 스타일·안내선을 만든다. 내용은 얹지 않는다.
+ * 변환 스크립트가 $.evalFile 로 불러서 GB.* 를 쓴다.
+ *
+ * 기준: 건설업_노무관리_가이드북_2027_251203
+ *   재단 210 x 297mm · 재단여백 3mm 사방 · CMYK
+ *   여백  위 13.3 / 아래 13.0 / 제본쪽 14.7 / 바깥쪽 16.4mm  → 본문 폭 178.9mm
+ *   홀수 쪽은 오른쪽 면(제본이 왼쪽), 짝수 쪽은 왼쪽 면(제본이 오른쪽)
+ *
+ * ExtendScript 는 ES3 이다. const/let/화살표함수/JSON 을 쓰지 않는다.
+ */
+
+var GB = (function () {
+
+  var PT_PER_MM = 72 / 25.4;
+  function mm(v) { return v * PT_PER_MM; }
+
+  var SPEC = {
+    trimW: 210, trimH: 297, bleed: 3,
+    marginTop: 13.3, marginBottom: 13.0, marginInner: 14.7, marginOuter: 16.4,
+    folioFromBottom: 6.4,
+    headTitleTop: 13.3,
+    headRuleTop: 25.4
+  };
+
+  var SWATCHES = [
+    ["\uC81C\uBAA9 K100",        0,   0,  0,  100],
+    ["\uBCF8\uBB38 K85",         0,   0,  0,  85],
+    ["\uD68C\uC0C9 K8",          0,   0,  0,  8],
+    ["\uD398\uC774\uC9C0 \uC81C\uBAA9 \uBE14\uB8E8", 100, 68, 40, 0],
+    ["\uC9C4\uD55C \uB0A8\uC0C9", 100, 85, 23, 10],
+    ["\uB2E4\uD06C \uB124\uC774\uBE44", 90, 80, 58, 30],
+    ["\uB77C\uBCA8",             40,  15, 15, 50],
+    ["\uAC15\uC870 \uBE68\uAC15", 12,  90, 100, 0],
+    ["\uD45C \uBC14\uD0D5",      10,  7,  5,  0],
+    ["\uD45C \uBA38\uB9AC",      25,  16, 12, 0],
+    ["\uC607\uC740 \uBE14\uB8E8", 11,  5,  3,  0],
+    ["\uC607\uC740 \uB808\uB4DC", 1,   10, 10, 0],
+    ["\uB178\uB791",             10,  15, 86, 0],
+    ["\uC8FC\uD669",             20,  70, 100, 0],
+    ["\uCD08\uB85D",             100, 50, 87, 0],
+    ["\uBCF4\uB77C",             77,  85, 14, 0],
+    ["\uC885\uC774 \uD770\uC0C9", 0,   0,  0,  0]
+  ];
+
+  /* 단락 스타일: [이름, 폰트 PS명, pt, 견본] */
+  var PARA = [
+    ["\uD398\uC774\uC9C0 \uC81C\uBAA9", "Pretendard-Bold",     22.5, "\uD398\uC774\uC9C0 \uC81C\uBAA9 \uBE14\uB8E8"],
+    ["\uC139\uC158 \uC81C\uBAA9",       "Pretendard-Bold",     10.5, "\uC81C\uBAA9 K100"],
+    ["\uC18C\uC81C\uBAA9\u00B7\uAC15\uC870", "Pretendard-SemiBold", 10.5, "\uC81C\uBAA9 K100"],
+    ["\uBCF8\uBB38",                    "Pretendard-Regular",   9.6, "\uBCF8\uBB38 K85"],
+    ["\uB77C\uBCA8\u00B7\uD45C \uBA38\uB9AC", "Pretendard-SemiBold", 8.2, "\uB77C\uBCA8"],
+    ["\uCABD\uBC88\uD638",              "Pretendard-SemiBold",  8.2, "\uB77C\uBCA8"]
+  ];
+
+  var doc = null, abL = 0, abT = 0, curAb = -1;
+  var warnings = [];
+
+  function warn(s) { warnings[warnings.length] = s; }
+  function getWarnings() { return warnings; }
+
+  function cmyk(c, m, y, k) {
+    var col = new CMYKColor();
+    col.cyan = c; col.magenta = m; col.yellow = y; col.black = k;
+    return col;
+  }
+
+  function hasSwatch(name) {
+    try { doc.swatches.getByName(name); return true; } catch (e) { return false; }
+  }
+
+  function ensureSwatches() {
+    for (var i = 0; i < SWATCHES.length; i++) {
+      var s = SWATCHES[i];
+      if (hasSwatch(s[0])) continue;
+      var sw = doc.swatches.add();
+      sw.name = s[0];
+      sw.color = cmyk(s[1], s[2], s[3], s[4]);
+    }
+  }
+
+  function color(name) {
+    try { return doc.swatches.getByName(name).color; }
+    catch (e) { warn("\uACAC\uBCF8 \uC5C6\uC74C: " + name); return cmyk(0, 0, 0, 100); }
+  }
+
+  function font(ps) {
+    try { return app.textFonts.getByName(ps); }
+    catch (e) {
+      warn("\uD3F0\uD2B8 \uC5C6\uC74C: " + ps + " \u2014 \uAE30\uBCF8 \uD3F0\uD2B8\uB85C \uB300\uCCB4");
+      return app.textFonts[0];
+    }
+  }
+
+  function ensureParaStyles() {
+    for (var i = 0; i < PARA.length; i++) {
+      var p = PARA[i], st = null;
+      try { st = doc.paragraphStyles.getByName(p[0]); } catch (e) { st = null; }
+      if (!st) st = doc.paragraphStyles.add(p[0]);
+      var ca = st.characterAttributes;
+      ca.textFont = font(p[1]);
+      ca.size = p[2];
+      ca.fillColor = color(p[3]);
+      ca.autoLeading = false;
+      ca.leading = p[2] * 1.45;
+    }
+  }
+
+  /* ---------- 문서 ---------- */
+
+  function begin(opts) {
+    opts = opts || {};
+    var pages = opts.pages || 1;
+    var cols = opts.cols || (pages > 6 ? 6 : pages);
+    try {
+      doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH),
+                              pages, DocumentArtboardLayout.GridByRow, mm(20), cols);
+    } catch (e) {
+      doc = app.documents.add(DocumentColorSpace.CMYK, mm(SPEC.trimW), mm(SPEC.trimH));
+      warn("\uC544\uD2B8\uBCF4\uB4DC \uC77C\uAD04 \uC0DD\uC131 \uC2E4\uD328 \u2014 1\uBA74\uB9CC \uB9CC\uB4E4\uC5C8\uC2B5\uB2C8\uB2E4: " + e);
+    }
+    try { doc.rulerUnits = RulerUnits.Millimeters; } catch (e) {}
+    try { app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM; } catch (e) {}
+    ensureSwatches();
+    ensureParaStyles();
+    try {
+      if (doc.layers.length === 1 && doc.layers[0].pageItems.length === 0) {
+        doc.layers[0].name = "\uC548\uB0B4\uC120";
+      }
+    } catch (e) {}
+    page(0);
+    return doc;
+  }
+
+  function page(i) {
+    curAb = i;
+    try { doc.artboards.setActiveArtboardIndex(i); } catch (e) {}
+    var r = doc.artboards[i].artboardRect;   /* [left, top, right, bottom] */
+    abL = r[0]; abT = r[1];
+  }
+
+  /* 면 안 mm 좌표(좌상단 0,0) → 문서 좌표(pt) */
+  function X(x) { return abL + mm(x); }
+  function Y(y) { return abT - mm(y); }
+
+  function layer(name) {
+    var lay = null;
+    try { lay = doc.layers.getByName(name); } catch (e) { lay = null; }
+    if (!lay) { lay = doc.layers.add(); lay.name = name; }
+    return lay;
+  }
+
+  /* ---------- 도형 ---------- */
+
+  function rect(lay, x, y, w, h, swatch, opacity) {
+    var it = lay.pathItems.rectangle(Y(y), X(x), mm(w), mm(h));
+    it.stroked = false;
+    it.filled = true;
+    it.fillColor = color(swatch);
+    if (opacity !== undefined && opacity !== null && opacity < 1) it.opacity = opacity * 100;
+    return it;
+  }
+
+  /* 점선·파선 괘선. dash 는 mm 배열, 비면 실선 */
+  function line(lay, x1, y1, x2, y2, swatch, widthMm, dash) {
+    var it = lay.pathItems.add();
+    it.setEntirePath([[X(x1), Y(y1)], [X(x2), Y(y2)]]);
+    it.filled = false;
+    it.stroked = true;
+    it.strokeColor = color(swatch);
+    it.strokeWidth = mm(widthMm);
+    it.strokeCap = (dash && dash.length && dash[0] === 0)
+      ? StrokeCap.ROUNDENDCAP : StrokeCap.BUTTENDCAP;
+    if (dash && dash.length) {
+      var d = [];
+      for (var i = 0; i < dash.length; i++) d[i] = mm(dash[i]);
+      it.strokeDashes = d;
+    } else {
+      it.strokeDashes = [];
+    }
+    return it;
+  }
+
+  /* ---------- 글자 ----------
+   * x, baseline 은 mm. Illustrator 포인트 텍스트의 기준점은 베이스라인 시작점이므로
+   * anchor 를 읽어 목표 위치로 옮긴다.
+   * targetW(mm) 를 주면 자간을 미세 조정해 줄 길이를 캔버스와 맞춘다.
+   */
+  function text(lay, x, baseline, s, o) {
+    o = o || {};
+    var tf = lay.textFrames.add();
+    tf.contents = s;
+    var ca = tf.textRange.characterAttributes;
+    ca.textFont = font(o.font || "Pretendard-Regular");
+    ca.size = o.size || 10;
+    ca.fillColor = color(o.swatch || "\uBCF8\uBB38 K85");
+    ca.autoLeading = false;
+    ca.leading = (o.leading ? o.leading : (o.size || 10) * 1.45);
+    ca.tracking = o.tracking || 0;
+    ca.horizontalScale = 100;
+    ca.verticalScale = 100;
+    try { tf.paragraphs[0].paragraphAttributes.justification = Justification.LEFT; } catch (e) {}
+    if (o.opacity !== undefined && o.opacity !== null && o.opacity < 1) tf.opacity = o.opacity * 100;
+
+    /* 줄 길이 맞추기 — 자간으로만 보정하고, 보정량이 크면 경고 */
+    if (o.targetW && s.length > 1) {
+      var cur = tf.width;                      /* pt */
+      var target = mm(o.targetW);
+      var deltaPt = target - cur;
+      var per = deltaPt / (s.length - 1);      /* 글자 사이에 분배 */
+      var dTrack = Math.round(per / ca.size * 1000);
+      if (Math.abs(dTrack) <= (o.maxTrackFix === undefined ? 40 : o.maxTrackFix)) {
+        ca.tracking = ca.tracking + dTrack;
+      } else {
+        warn("\uC904 \uAE38\uC774 \uCC28\uC774 \uD07C(" + dTrack + "/1000em): " + s.substr(0, 18));
+      }
+    }
+
+    var a = null;
+    try { a = tf.anchor; } catch (e) { a = null; }
+    if (a) {
+      tf.translate(X(x) - a[0], Y(baseline) - a[1]);
+    } else {
+      /* anchor 를 못 읽는 버전 대비 — 비주얼 바운드 윗변 기준으로 근사 */
+      tf.position = [X(x), Y(baseline) + ca.size * 0.75];
+      warn("tf.anchor \uC77D\uAE30 \uC2E4\uD328 \u2014 \uBCA0\uC774\uC2A4\uB77C\uC778 \uADFC\uC0AC \uBC30\uCE58");
+    }
+    return tf;
+  }
+
+  /* ---------- 안내선 ---------- */
+
+  function guideRect(lay, x, y, w, h) {
+    var it = lay.pathItems.rectangle(Y(y), X(x), mm(w), mm(h));
+    it.filled = false; it.stroked = false;
+    it.guides = true;
+    return it;
+  }
+
+  /* pageNo 는 1부터. 홀수=오른쪽 면, 짝수=왼쪽 면 */
+  function guides(pageNo) {
+    var lay = layer("\uC548\uB0B4\uC120");
+    lay.locked = false;
+    var odd = (pageNo % 2) === 1;
+    var left  = odd ? SPEC.marginInner : SPEC.marginOuter;
+    var right = odd ? SPEC.marginOuter : SPEC.marginInner;
+    guideRect(lay, 0, 0, SPEC.trimW, SPEC.trimH);                                  /* 재단선 */
+    guideRect(lay, -SPEC.bleed, -SPEC.bleed, SPEC.trimW + SPEC.bleed * 2, SPEC.trimH + SPEC.bleed * 2); /* 재단여백 */
+    guideRect(lay, left, SPEC.marginTop,
+              SPEC.trimW - left - right, SPEC.trimH - SPEC.marginTop - SPEC.marginBottom);  /* 본문 */
+    lay.locked = true;
+    return lay;
+  }
+
+  function marginsFor(pageNo) {
+    var odd = (pageNo % 2) === 1;
+    return {
+      left:  odd ? SPEC.marginInner : SPEC.marginOuter,
+      right: odd ? SPEC.marginOuter : SPEC.marginInner,
+      top: SPEC.marginTop, bottom: SPEC.marginBottom
+    };
+  }
+
+  /* ---------- 저장 ---------- */
+
+  function save(aiPath, pdfPath) {
+    if (aiPath) {
+      var ao = new IllustratorSaveOptions();
+      try { ao.compatibility = Compatibility.ILLUSTRATOR17; } catch (e) {}
+      ao.pdfCompatible = true;
+      doc.saveAs(new File(aiPath), ao);
+    }
+    if (pdfPath) {
+      var po = new PDFSaveOptions();
+      try { po.compatibility = PDFCompatibility.ACROBAT5; } catch (e) {}
+      po.preserveEditability = false;
+      po.generateThumbnails = false;
+      po.optimization = false;
+      /* 재단 3mm + 재단표시. 색상 프로필은 건드리지 않는다(인쇄소 확인 후 지정) */
+      po.trimMarks = true;
+      po.registrationMarks = false;
+      po.colorBars = false;
+      po.pageInformation = false;
+      po.offset = mm(3);
+      try { po.bleedLink = false; po.bleedOffsetRect = [mm(3), mm(3), mm(3), mm(3)]; } catch (e) {}
+      doc.saveAs(new File(pdfPath), po);
+    }
+  }
+
+  return {
+    SPEC: SPEC, mm: mm, begin: begin, page: page, layer: layer,
+    rect: rect, line: line, text: text, guides: guides, marginsFor: marginsFor,
+    color: color, font: font, save: save, X: X, Y: Y,
+    warnings: getWarnings, warn: warn,
+    doc: function () { return doc; }
+  };
+})();
