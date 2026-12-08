@@ -240,7 +240,48 @@ def build_items(page: Page, pal: Palette, rep: dict, assets_out: str):
             rep.setdefault('sizes', {}).setdefault(
                 (num(size_pt, 2), pal.ps(v['weight'])), 0)
             rep['sizes'][(num(size_pt, 2), pal.ps(v['weight']))] += 1
+    tag_sentences(items, rep)
     return items
+
+
+def tag_sentences(items, rep):
+    """한 줄에 붙어 있는 글자 조각에 같은 번호를 매긴다. Illustrator 에서 그 번호끼리
+    묶어 주면 문장 하나를 한 번에 고르고 옮길 수 있다.
+
+    조각을 하나로 합치지는 않는다. 합치면 Illustrator 가 제 조판 간격을 끼워 넣어
+    119mm 짜리 줄이 3.27mm 넓어진다(맥 실측). 자리는 조각마다 ±0.007mm 로 정확하니
+    그 정확함을 지키고, 다루기만 편하게 한다."""
+    for it in items:
+        if it[0] == 'T':
+            it.append(0)
+    gid = 0
+    i = 0
+    while i < len(items):
+        if items[i][0] != 'T':
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(items) and items[j + 1][0] == 'T' and abuts(items[j], items[j + 1]):
+            j += 1
+        if j > i:
+            gid += 1
+            for k in range(i, j + 1):
+                items[k][11] = gid
+            rep.setdefault('sentences', []).append(
+                (j - i + 1, ''.join(items[k][3] for k in range(i, j + 1))[:40]))
+        i = j + 1
+
+
+def abuts(a, b):
+    """같은 줄에서 바로 이어지는 조각인가. 표의 다른 칸끼리는 베이스라인을 공유해도
+    틈이 넓으므로 여기서 걸러진다."""
+    if abs(a[2] - b[2]) > 0.05:          # 베이스라인
+        return False
+    if a[5] != b[5] or a[6] != b[6]:     # 크기 · 자간
+        return False
+    em = a[5] * 25.4 / 72.0
+    gap = b[1] - (a[1] + a[9])
+    return -0.15 <= gap <= 0.30 * em
 
 
 def jsx_item(it):
@@ -252,8 +293,9 @@ def jsx_item(it):
     if it[0] == 'I':
         tbl = ','.join('[%s,%s]' % (esc(h), esc(n)) for h, n in it[6])
         return '["I",%s,%s,%s,%s,%s,[%s]]' % (it[1], it[2], it[3], it[4], esc(it[5]), tbl)
-    return '["T",%s,%s,%s,%s,%s,%s,%s,%s,%s]' % (
-        it[1], it[2], esc(it[3]), esc(it[4]), it[5], it[6], esc(it[7]), it[8], it[9])
+    return '["T",%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]' % (
+        it[1], it[2], esc(it[3]), esc(it[4]), it[5], it[6], esc(it[7]), it[8], it[9],
+        it[11] if len(it) > 11 else 0)
 
 
 HEADER = r'''﻿/*
@@ -285,6 +327,7 @@ $.evalFile(__tpl);
 var FIT_LINE_WIDTH = %(fit)s;
 
 function draw(lay, items) {
+  var groups = {}, order = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (it[0] == "R") {
@@ -294,13 +337,19 @@ function draw(lay, items) {
     } else if (it[0] == "I") {
       GB.place(lay, it[1], it[2], it[3], it[4], __here + "/" + it[5], it[6]);
     } else {
-      GB.text(lay, it[1], it[2], it[3], {
+      var tf = GB.text(lay, it[1], it[2], it[3], {
         font: it[4], size: it[5], tracking: it[6],
         swatch: it[7], opacity: it[8],
         targetW: FIT_LINE_WIDTH ? it[9] : 0
       });
+      if (it[10] && tf) {
+        var k = "g" + it[10];
+        if (!groups[k]) { groups[k] = []; order[order.length] = k; }
+        groups[k][groups[k].length] = tf;
+      }
     }
   }
+  GB.groupRuns(groups, order);
 }
 
 /* 견본은 palette.json 에서 그대로 옮겨 적는다.

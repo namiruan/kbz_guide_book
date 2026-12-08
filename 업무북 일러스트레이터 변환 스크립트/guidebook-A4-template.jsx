@@ -328,6 +328,24 @@ var GB = (function () {
     }
   }
 
+  /* 한 줄에 붙어 있는 글자 조각을 묶는다. 합치지 않고 묶기만 한다 —
+     합치면 Illustrator 가 제 조판 간격을 끼워 넣어 줄이 넓어진다.
+     자리는 조각마다 정확하니 그 정확함은 두고, 고르고 옮기기만 편하게 한다. */
+  function groupRuns(groups, order) {
+    var i, k, fr, g;
+    for (i = 0; i < order.length; i++) {
+      fr = groups[order[i]];
+      if (!fr || fr.length < 2) continue;
+      try {
+        g = fr[0].layer.groupItems.add();
+        g.move(fr[0], ElementPlacement.PLACEBEFORE);   /* 첫 조각 자리를 지킨다 */
+        for (k = 0; k < fr.length; k++) fr[k].move(g, ElementPlacement.PLACEATEND);
+      } catch (e) {
+        warn("문장을 묶지 못했습니다: " + e);
+      }
+    }
+  }
+
   /* ---------- 그림 ---------- */
   function h2(v) {
     var t = Math.round(v).toString(16).toUpperCase();
@@ -481,7 +499,7 @@ var GB = (function () {
     SPEC: SPEC, mm: mm, begin: begin, page: page, layer: layer,
     rect: rect, line: line, text: text, guides: guides, marginsFor: marginsFor,
     color: color, font: font, save: save, X: X, Y: Y, place: place,
-    placeVector: placeVector,
+    placeVector: placeVector, groupRuns: groupRuns,
     warnings: getWarnings, warn: warn,
     doc: function () { return doc; }
   };
