@@ -12,7 +12,7 @@ description: 완성된 가이드북 PDF를 받아 Figma 표지 목업과 웹 슬
 |--------|---------|------|
 | Figma 표지 목업 (중철 책자) | 디자인 파일, 랜딩 썸네일 | `use_figma` + `references/figma-cover.md` |
 | 2면 펼침면 슬라이드 PNG | kbz.co.kr/guide_book 캐러셀 | `scripts/pdf_booklet.py` |
-| 랜딩 설득 카피 | kbz.co.kr/guide_book/\<n\> 본문 | `references/landing-copy.md` → Figma 카피 블록 + `landing/<책자>.html` |
+| 랜딩 설득 카피 | kbz.co.kr/guide_book/\<n\> 본문 | `references/landing-copy.md` → `landing/<책자>.html` |
 
 입력이 PDF 하나뿐이면 **셋 다** 만든다. 일부만 요청하면 그쪽만 만든다.
 
@@ -59,8 +59,9 @@ python3 scripts/pdf_booklet.py info <PDF>
   순번은 그 페이지에 이미 있는 섹션 수 + 1 을 2자리로, 표지제목은 `Title` 기본값의 줄바꿈을 공백으로 바꾼 것.
   새 섹션은 `x = 0`, 마지막 섹션 아래 240 간격에 둔다.
   섹션 안에 표지 컴포넌트 400×558
-  + `썸네일 · 1440×850`(면 `surface/mockup-stage`, 인스턴스 450×628 @ 495,111)
-  + 펼침면 슬라이드 프레임 1065×750 × 3 + 각 라벨을 넣는다.
+  + `썸네일 · 1440×850`(면 `surface/mockup-stage` `#E1EDF3`, 인스턴스 500×697 @ 470,76)
+  + 펼침면 슬라이드 프레임 1065×750 × 3 + `안내 이미지 · 1440×820` + 각 라벨을 넣는다.
+  **Figma 가 내는 것은 이미지뿐이다 — 카피 블록은 만들지 않는다**
   배치 좌표는 `references/figma-cover.md` 의 「책자 페이지 구성」 참조
 - 인스턴스를 목표 프레임에 넣을 때는 `resize` 가 아니라 **`rescale`** 로 축소한다. `resize` 는 글자가 안 줄어든다
 
@@ -79,7 +80,9 @@ python3 scripts/pdf_booklet.py spread <PDF> --pairs 2-3 6-7 10-11 --out <OUT_DIR
 
 `references/landing-copy.md` 의 레시피를 그대로 쓴다. 요약:
 
-- 기준은 기존 1호 페이지 `kbz.co.kr/guide_book/1`. **섹션 순서와 소제목, 폼·버튼 문구는 고정**이다
+- 기준은 기존 1호 페이지 `kbz.co.kr/guide_book/1`. **섹션 순서와 소제목 뒷말, 폼·버튼 문구는 고정**이다
+- **헤드라인과 섹션 소제목 앞에는 그 책자 제목을 쓴다** (예: `건설업 노무관리 가이드북, 이런 분들께 추천합니다!`).
+  `김반장 업무북` 은 브랜드 공통어라 책자를 특정하지 못한다
 - 실제로 쓰는 글은 **섹션 A(추천 대상)와 섹션 B(담긴 내용)** 뿐이다
 - 핵심은 **체크리스트 4개** — 책자에서 판단이 어려운 지점을 골라 `~다` 로 끝나는 1인칭 평서문으로 쓴다.
   목차를 그대로 옮기지 않는다
@@ -99,10 +102,12 @@ python3 scripts/pdf_booklet.py spread <PDF> --pairs 2-3 6-7 10-11 --out <OUT_DIR
 - 공포가 주, 효용이 보조. 섹션 A 는 공포, 섹션 B 는 효용으로 역할을 나눈다
 - 손실 문장은 **전부 책자 쪽수를 댈 수 있어야 한다.** 지어내거나 과장하지 않는다
 - 미리보기는 3절에서 고른 펼침면과 **같은 쪽**을 쓴다
-- 산출물은 두 갈래다. **카피 원문은 Figma 섹션 블록**(섹션 A·B), **미리보기는 저장소의
-  `landing/<책자>.html`**. 미리보기를 Figma 에 만들지 않는다
+- **글은 `landing/<책자>.html` 한 곳에만 둔다.** 카피를 Figma 에 넣지 않는다 — 두 군데 두면 최신본을 매번 확인해야 한다
 - HTML 스타일은 운영 중인 `kbz.co.kr/resources/css/workbook.css` 를 받아 그대로 옮긴다. 값을 짐작하지 않는다
-- Figma 블록의 문구가 최신이면 그쪽을 HTML 로 가져온다
+- **랜딩 이미지 3종은 Figma 에서 내려받아 넣는다** — 커버(`썸네일 · 1440×850`),
+  안내(`안내 이미지 · 1440×820`), 미리보기 3장. `download_assets` → `landing/images/`
+- **커버는 세로형 PDF 쪽이 아니라 가로형 썸네일이다.** `.wb-cover img` 가 모바일 100% · PC 80% 라
+  세로 이미지를 넣으면 화면을 혼자 다 먹는다. 운영 1호도 1440×1050 가로형을 쓴다
 
 ## 5. 산출물 전달
 
