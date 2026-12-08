@@ -10,10 +10,22 @@ cd "$(dirname "$0")"
 
 SRC="${1:-canvas}"
 OUT="${2:-out}"
-NAME="$(python3 -c "import json,sys;print(json.load(open('$SRC/canvas.json'))['title'])" 2>/dev/null || echo booklet)"
+
+command -v python3 >/dev/null || { echo "python3 가 필요합니다."; exit 1; }
+[ -f "$SRC/canvas.json" ] || { echo "canvas.json 이 없습니다: $SRC"; exit 1; }
+
+# 결과물 이름은 캔버스(아티팩트) 제목을 그대로 쓴다.
+# 파일 이름에 못 쓰는 글자만 바꾸고, 한글과 띄어쓰기는 그대로 둔다.
+NAME="$(python3 -I - "$SRC/canvas.json" <<'PYEOF'
+import json, re, sys
+t = json.load(open(sys.argv[1])).get('title') or 'booklet'
+t = re.sub(r'[\\/:*?"<>|]', '-', t).strip(' .')
+print(t or 'booklet')
+PYEOF
+)"
+DEST="$OUT/$NAME"
 
 command -v node >/dev/null || { echo "node 가 필요합니다."; exit 1; }
-[ -f "$SRC/canvas.json" ] || { echo "canvas.json 이 없습니다: $SRC"; exit 1; }
 
 ORDER=$(python3 -c "import json;print(' '.join(json.load(open('$SRC/canvas.json'))['order']))")
 TITLES=$(python3 -c "
@@ -21,28 +33,32 @@ import json; d=json.load(open('$SRC/canvas.json'))
 print(','.join(d['boards'][f]['title'] for f in d['order']))")
 
 echo "── 1/4  캔버스를 렌더해서 좌표 뽑기"
-rm -rf "$OUT/ir"; mkdir -p "$OUT/ir"
+rm -rf "$DEST/ir"; mkdir -p "$DEST/ir"
 for f in $ORDER; do
-  node dc_extract.js --page "$SRC/pages/$f" --out "$OUT/ir" --assets "$SRC/assets" --scale 1
+  node dc_extract.js --page "$SRC/pages/$f" --out "$DEST/ir" --assets "$SRC/assets" --scale 1
 done
 
 echo "── 2/4  대응표에 없는 색 채우기"
-python3 extend_palette.py --ir "$OUT/ir" --palette palette.json --svg "$SRC/assets"
+python3 extend_palette.py --ir "$DEST/ir" --palette palette.json --svg "$SRC/assets"
 
 echo "── 3/4  .jsx 만들기"
-IRS=$(for f in $ORDER; do echo -n "$OUT/ir/${f%.dc.html}.ir.json "; done)
-python3 ir_to_jsx.py --ir $IRS --out "$OUT/booklet.jsx" \
-  --ai booklet.ai --pdf booklet.pdf --name "$NAME" --titles "$TITLES" \
-  --items-json "$OUT/items.json"
+IRS=()
+for f in $ORDER; do IRS+=("$DEST/ir/${f%.dc.html}.ir.json"); done
+python3 ir_to_jsx.py --ir "${IRS[@]}" --out "$DEST/$NAME.jsx" \
+  --ai "$NAME.ai" --pdf "$NAME.pdf" --name "$NAME" --titles "$TITLES" \
+  --items-json "$DEST/items.json"
 
 echo "── 4/4  Illustrator 없이 되돌려 보고 원본과 대조"
 N=$(echo $ORDER | wc -w | tr -d ' ')
 for i in $(seq 1 "$N"); do
-  node items_to_svg.js "$OUT/items.json" "$i" palette.json --truecolor > "$OUT/ir/v$i.svg"
+  node items_to_svg.js "$DEST/items.json" "$i" palette.json --truecolor > "$DEST/ir/v$i.svg"
 done
-node verify.js "$SRC" "$OUT" || true
+node verify.js "$SRC" "$DEST" || true
 
 echo
-echo "끝. 결과: $OUT/booklet.jsx"
-echo "보고서:   $OUT/booklet.jsx.report.md"
+echo "끝. 결과물은 책자마다 제 폴더에 들어갑니다."
+echo "  $DEST/$NAME.jsx        ← Illustrator 가 읽는 것"
+echo "  $DEST/$NAME.jsx.report.md  ← 변환 보고서. 넘기기 전에 읽으세요"
+echo "  돌리고 나면 같은 자리에 $NAME.ai 와 $NAME.pdf 가 생깁니다."
+echo
 echo "맥에서 돌리려면 '일러스트레이터에서 실행.command' 를 두 번 누르세요."

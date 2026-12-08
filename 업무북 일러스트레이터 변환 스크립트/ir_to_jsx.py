@@ -308,8 +308,11 @@ HEADER = r'''﻿/*
 var __here = null;
 try { if ($.fileName) __here = File($.fileName).parent; } catch (e) {}
 var __tpl = __here ? File(__here + "/guidebook-A4-template.jsx") : null;
-if (__tpl && !__tpl.exists && __here.parent) {
-  var __up = File(__here.parent + "/guidebook-A4-template.jsx");
+/* 결과물은 책자마다 제 폴더에 들어간다. 틀은 위쪽 어딘가에 하나만 둔다. */
+var __dir = __here;
+for (var __i = 0; __i < 4 && __tpl && !__tpl.exists && __dir && __dir.parent; __i++) {
+  __dir = __dir.parent;
+  var __up = File(__dir + "/guidebook-A4-template.jsx");
   if (__up.exists) { __tpl = __up; }
 }
 if (!__tpl || !__tpl.exists) {

@@ -31,11 +31,23 @@ git clone -b claude/sharp-goldberg-kg0e0z <레포주소> kbz_guide_book
 ./convert.sh
 ```
 
-`canvas/` 를 읽어 `out/booklet.jsx` 와 보고서를 만들고, Illustrator 없이 자리까지 대조한다.
-다른 폴더를 쓰려면 `./convert.sh <캔버스폴더> <결과폴더>`.
+`canvas/` 를 읽어 **책자마다 제 폴더**를 만든다. 폴더 이름도 파일 이름도 캔버스(아티팩트)
+제목 그대로다. 그래서 다른 책자를 돌려도 앞의 것을 덮어쓰지 않는다.
+
+```
+out/
+  실적신고 강습회 소책자/
+    실적신고 강습회 소책자.jsx              Illustrator 가 읽는 것
+    실적신고 강습회 소책자.jsx.report.md    변환 보고서 — 넘기기 전에 읽는다
+    실적신고 강습회 소책자.ai               ← 돌리고 나면 여기 생긴다
+    실적신고 강습회 소책자.pdf              ←
+    items.json · assets/ · ir/            중간 산물
+```
+
+다른 자리에 두려면 `./convert.sh <캔버스폴더> <결과폴더>`.
 
 그다음 **`일러스트레이터에서 실행.command` 를 두 번 누르면** Illustrator 가 켜지고
-`out/booklet.ai` 와 `out/booklet.pdf` 가 떨어진다.
+`.ai` 와 `.pdf` 가 `.jsx` 와 같은 폴더에 떨어진다. 변환본이 여럿이면 목록에서 고르게 한다.
 (처음 한 번은 오른쪽 클릭 → 열기 로 열어야 맥이 막지 않는다.)
 
 12면은 몇 분 걸린다. AppleEvent 기본 응답 대기가 120초라 그냥 `osascript` 로 부르면 중간에 끊기므로,

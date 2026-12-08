@@ -1,6 +1,6 @@
 ﻿/*
  * 실적신고 강습회 소책자 — 클로드 디자인 캔버스 → Illustrator 변환본
- * 자동 생성: 2026-12-08 06:27  (ir_to_jsx.py)
+ * 자동 생성: 2026-12-08 06:52  (ir_to_jsx.py)
  * 손으로 고치지 말 것. 캔버스를 고치고 다시 생성한다.
  *
  * 면 12개 · 1px = 0.75pt (96dpi) · 재단 210x297mm · 재단여백 3mm
@@ -8,8 +8,11 @@
 var __here = null;
 try { if ($.fileName) __here = File($.fileName).parent; } catch (e) {}
 var __tpl = __here ? File(__here + "/guidebook-A4-template.jsx") : null;
-if (__tpl && !__tpl.exists && __here.parent) {
-  var __up = File(__here.parent + "/guidebook-A4-template.jsx");
+/* 결과물은 책자마다 제 폴더에 들어간다. 틀은 위쪽 어딘가에 하나만 둔다. */
+var __dir = __here;
+for (var __i = 0; __i < 4 && __tpl && !__tpl.exists && __dir && __dir.parent; __i++) {
+  __dir = __dir.parent;
+  var __up = File(__dir + "/guidebook-A4-template.jsx");
   if (__up.exists) { __tpl = __up; }
 }
 if (!__tpl || !__tpl.exists) {
@@ -1658,7 +1661,7 @@ draw(L12, [
 ]);
 L12.zOrder(ZOrderMethod.SENDTOBACK);
 
-GB.save((__here + "/booklet.ai"), (__here + "/booklet.pdf"));
+GB.save((__here + "/\uC2E4\uC801\uC2E0\uACE0 \uAC15\uC2B5\uD68C \uC18C\uCC45\uC790.ai"), (__here + "/\uC2E4\uC801\uC2E0\uACE0 \uAC15\uC2B5\uD68C \uC18C\uCC45\uC790.pdf"));
 var __w = GB.warnings();
 if (__w.length) {
   $.writeln("\u2500 \uACBD\uACE0 " + __w.length + "\uAC74 \u2500");

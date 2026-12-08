@@ -41,7 +41,16 @@ cd "업무북 일러스트레이터 변환 스크립트"
 ./convert.sh
 ```
 
-`out/booklet.jsx` 와 `out/booklet.jsx.report.md` 가 나오고, Illustrator 없이 자리까지 대조한다.
+**책자마다 제 폴더**가 생긴다. 폴더 이름도 파일 이름도 캔버스 제목 그대로라,
+다른 책자를 돌려도 앞의 것을 덮어쓰지 않는다.
+
+```
+out/<캔버스 제목>/<캔버스 제목>.jsx            Illustrator 가 읽는 것
+                 <캔버스 제목>.jsx.report.md   변환 보고서
+                 <캔버스 제목>.ai / .pdf       돌리고 나면 여기
+```
+
+Illustrator 없이 자리까지 대조한다.
 
 대조는 두 숫자를 낸다. **1/4 값으로 판정한다 — 2% 아래면 자리는 맞는 것이다.**
 1:1 값은 글자 외곽 안티에일리어싱이 섞여 빽빽한 면은 1~3% 가 보통이다.
@@ -69,7 +78,7 @@ cd "업무북 일러스트레이터 변환 스크립트"
 ```bash
 osascript <<'OSA'
 with timeout of 1800 seconds
-  tell application "Adobe Illustrator" to do javascript file "<절대경로>/out/booklet.jsx"
+  tell application "Adobe Illustrator" to do javascript file "<절대경로>/out/<제목>/<제목>.jsx"
 end timeout
 OSA
 ```
@@ -78,7 +87,7 @@ OSA
 
 ## 5. 맥에서 확인시킨다
 
-매번 이 여섯 가지를 재게 한다. 숫자는 `out/items.json` 과 보고서에 다 있다.
+매번 이 여섯 가지를 재게 한다. 숫자는 그 폴더의 `items.json` 과 보고서에 다 있다.
 
 1. **경고 0건** — 경고는 전부 조용히 틀리는 것을 막으려고 넣은 것이다. 한 줄이라도 뜨면 멈춘다
 2. 아트보드 수 · 레이어 수 · 색상모드 CMYK
