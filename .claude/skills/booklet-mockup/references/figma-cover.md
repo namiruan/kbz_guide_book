@@ -4,21 +4,45 @@
 
 ## 대상 파일
 
+가이드북 표지·썸네일은 **전용 파일 하나에 모은다.** Figma 「김반장」 폴더의 파일이다.
+
 | 항목 | 값 |
 |------|-----|
-| fileKey | `QD2Av2gkDSmkL7Lxaxofgj` |
-| 페이지 | `KBZ 화면 시안` |
-| 컴포넌트 보관함 | 프레임 `KBZ · Components` |
-| 마스터 | 컴포넌트 `KBZ / Mockup · 책자 커버 (가이드북 · 중철)` |
+| fileKey | `MMraO2qJEX4CENJyxFcAaj` |
+| 파일명 | KBZ · 가이드북 표지 & 썸네일 |
+| 마스터 페이지 | `컴포넌트 · 마스터` (파일의 첫 페이지) |
+| 마스터 | 컴포넌트 `KBZ / Mockup · 책자 커버 (가이드북 · 중철)` — 페이지 직속 |
+| 책자 페이지 | 책자마다 새로 만든다. 이름은 `가이드북 <연도>` (예: `가이드북 2027`) |
 
 **노드 ID로 찾지 말고 이름으로 찾는다.** ID는 재생성 시 바뀐다.
 
-다른 Figma 파일에 만들려면 **이 표의 fileKey·페이지만 바꾸면 된다.** 마스터 컴포넌트와
-`surface/paper-*` `primitive/navy/*` `primitive/rust/600` `text/paper-muted` 토큰이
-그 파일에 있어야 한다. 없으면 아래 「쓰는 토큰」 표의 값으로 먼저 만든다.
+마스터는 첫 페이지에 있고 `use_figma` 는 매 호출마다 첫 페이지에서 시작하므로,
+마스터 조회는 페이지 전환 없이 `figma.currentPage.findAllWithCriteria` 로 바로 된다.
+책자 페이지를 만들 때만 `figma.createPage()` + `await figma.setCurrentPageAsync(page)` 를 쓴다.
 
-다른 표지 형식이 필요하면 같은 보관함의 `KBZ / Mockup · 책자 커버 (중철)`(제목만),
-`KBZ / Mockup · 책자 커버 (세로)`(양장본)를 쓴다.
+### 책자 페이지에 넣는 것
+
+| 항목 | 규격 |
+|------|------|
+| 표지 컴포넌트 | 400×558 — 마스터 복제본, 이름 `KBZ / Mockup · 책자 커버 — <책자명>` |
+| 랜딩 배치 프레임 | 1440×850, 그 안에 표지 인스턴스 **450×628** @ (495, 111) |
+| 펼침면 슬라이드 | 1065×750 프레임 3개 — `scripts/pdf_booklet.py` 로 만든 PNG 를 `upload_assets` 로 채운다 |
+
+랜딩 배치 프레임은 kbz.co.kr 랜딩 화면과 같은 크기다. 배경 스크린샷은 UI 파일
+(`QD2Av2gkDSmkL7Lxaxofgj` · `KBZ 화면 시안`)에만 있고 플러그인 API 로는 파일 간 복사가
+안 되므로, 이 프레임은 크기·좌표만 맞춘 빈 슬롯으로 둔다. 배경이 필요하면 사람이 붙여넣는다.
+
+### 다른 파일에 만들어야 할 때
+
+이 표의 fileKey·페이지만 바꾼다. 마스터 컴포넌트와 `KBZ / Color` 토큰 7개
+(`surface/base` `text/inverse` `primitive/navy/ink` `primitive/rust/600`
+`surface/paper-blue` `surface/paper-peach` `text/paper-muted`)가 그 파일에 있어야 한다.
+없으면 아래 「쓰는 토큰」 표의 값으로 먼저 만든다. 원본 UI 파일의 라이브러리는
+**발행돼 있지 않아 `importComponentByKeyAsync` / `importVariableByKeyAsync` 가 실패한다** —
+파일 간 복사가 필요하면 노드를 직렬화해 재생성하거나, 사람이 Figma 에서 복사·붙여넣기 한다.
+
+UI 파일(`QD2Av2gkDSmkL7Lxaxofgj`)에는 다른 표지 형식도 있다 —
+`KBZ / Mockup · 책자 커버 (중철)`(제목만), `KBZ / Mockup · 책자 커버 (세로)`(양장본).
 
 ## 마스터 구조
 
